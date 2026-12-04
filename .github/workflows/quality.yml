@@ -99,6 +99,15 @@ jobs:
           node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
           node tests/mobile-workflows.smoke.mjs
           node tests/hybrid-browser.smoke.mjs
+          node tests/body-touch.smoke.mjs
+      - name: Retain tablet Body Studio evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-body-touch
+          path: /tmp/inklith-body-touch/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Retain role-aware finish comparisons
         if: always()
         uses: actions/upload-artifact@v4

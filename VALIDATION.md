@@ -8,3 +8,6 @@ New tests and independent PSD artifact gate added to quality.yml. Current run mu
 
 ## First 0.40.2 independent run
 [Run 47431145628](https://github.com/Trevlabev/INKLITH/actions/runs/47431145628): 415/415 Lite Node tests and 6/6 flagship passed; material and artistic audits passed. New PSD fixtures were zero bytes due to QA serializer ArrayBuffer handling, causing independent decoder failure before browser workflow execution. Fixed in 0.40.3; do not treat this as physical Procreate evidence or a confirmed runtime export defect.
+
+## 0.40.3 independent candidate
+[Run 47431536757](https://github.com/Trevlabev/INKLITH/actions/runs/47431536757) completed successfully at f0ee5b5f1b73d716f447d1bfa111098303c51c81: 416/416 Lite Node tests, 6/6 flagship tests, build, existing browser workflows, 48 material render cases, 40 artistic cases, 20 role-finish cases, and 4 real PSD exports / 73 independently decoded layers. Independent layer alpha was exact; recomposite alpha error at most 1/255 and premultiplied error at most 2/255. The stored preview alpha was exact, and premultiplied error at most 1.976/255. Artifacts contain synthetic fixtures only, retained 30 days for role-finish/PSD. Physical Procreate, Safari and Apple Pencil remain untested. Tablet-specific Body Studio smoke test added subsequently; check its exact run before claiming success.

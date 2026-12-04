@@ -1,16 +1,18 @@
 # Project state — 2026-12-04
 
-Stage: independent source acquired; baseline QA passed (413 Lite + 6 flagship tests, desktop/phone/tablet Chromium). The original three Git tree hashes and 255 tracked files match upstream exactly at destination commit `d2adcf1715c1e633d766780ad018d1271be201b2`. See [acquisition run](https://github.com/Trevlabev/INKLITH/actions/runs/47428528315). Source baseline is Lite 0.40.1 @ 10bb4375752b6c672645fe7e2875e7d82bd3a1a5. Independent ongoing CI uses quality.yml; no deploy job. Original Cloudflare Lite production remains under GreenKappa-Labs; no production configuration or credentials changed. Flagship is a document architecture prototype, not a released native app.
+Staging Lite v0.40.3, independent canonical development repository. Verified implementation commit f0ee5b5f1b73d716f447d1bfa111098303c51c81, [successful independent quality run 47431536757](https://github.com/Trevlabev/INKLITH/actions/runs/47431536757). Baseline migration preserved 255 files and exact source trees; see ACQUISITION-MANIFEST.md. Production remains at its existing GreenKappa Labs Cloudflare deployment, untouched. No deploy workflow or production credentials added. Flagship is a document architecture prototype.
 
-## Current development pass
-Staging Lite v0.40.3: compositing-safe PSD group isolation, independently decoded acceptance fixture generation, tablet touch camera support, pointer ownership and reference mesh cache fixes. First new run passed Node tests but failed at the independent fixture serializer (ArrayBuffer); corrected. Added explicit directional/rounded/diffuse form options, optional dark ink protection defaulting on in UI, and role-specific rendered comparisons. Check new QA run. No live deployment. Original source preserved. See VALIDATION.md and studio/vector-forge/RELEASE_0_40_2.md.
+## Implemented and verified
+- PSD compositing-sensitive group isolation; independent PSD decoder and recomposition, four documents and 73 layers. Real Procreate remains outstanding.
+- Directional, rounded and diffuse surface treatments; near-black protection on by default in the role-aware material UI. Twenty rendered cases passed geometry/fill/alpha protection. Artistic superiority not established.
+- Tablet camera touch handler, pointer ownership and mesh identity cache fixes; existing desktop/phone/tablet suite passed. Dedicated body-touch browser test added after this verified run; check its subsequent CI outcome.
+- 416 Lite and six flagship tests passed, plus packaged worker and browser audits.
+- Private research and reference inventory reviewed outside Git; no private artwork included. See UPSTREAM-RESEARCH.md.
 
 ## Next executable pass
-1. Read acquisition QA result and logs; resolve any failure with targeted regression tests. Re-run independent quality after code changes. Never infer new-repo validation from old CI alone.
-2. Inventory private research and reference material through authorized Drive access; preserve manifests and third-party license evidence without copying private content into public Git. Review the six branch-only reconstruction commits against the current source before selectively porting anything.
-3. Prioritize independent PSD acceptance evidence: inspect psd-export.mjs, psd.mjs, actual export path in app.mjs and existing tests. Generate representative isolated layer PSD fixtures (opaque, transparent, semitransparent overlaps, offset crops, group masks, unicode names, high-component case), compare decoded layers and composite using a second implementation, retain files for physical Procreate import. No claims of Procreate success until tested on an iPad.
-4. Review actual artistic benchmark images and authorized complex illustrations, improve role-aware geometry/material construction only when there is concrete evidence. Preserve vector editability, accepted composition and deterministic baselines.
-5. Exercise mobile interaction and anatomically credible Body Studio placement; verify inches, multiple placements, transforms, coverage, seams and document recovery. Use existing asset-core and record limitations.
-6. Maintain flagship document interchange independently, do not expose inherited Lite production config as a flagship deploy target. Add a safe, independent staging config and rollback design before proposing a production migration.
-
-Known gaps: actual provider output and real-device acceptance, independent PSD decoding, WebKit (optional), hidden geometry reconstruction, flagship renderer/input and native packaging. Do not pay for generation without budget approval.
+1. Check latest CI, especially body-touch test; fix any regression. Preserve previous green commit for rollback.
+2. Physical iPad Procreate imports: isolated colors, overlapping glass, masked group, 64-layer fixture; compare preview, visibility, order, alpha, save/reopen. Then privately retest actual complex exports. See EXPORT-CONTRACT.md.
+3. Real-device Safari/Apple Pencil and Body Studio: verify pinch, pen/touch discrimination, move/scale/rotate, multi-placement, seam coverage and inches. See ANATOMY-PROJECTION.md.
+4. Improve semantic reconstruction of authored complex artwork: recover occluded geometry conservatively, establish component roles, protect existing composition and editability. Compare full render and at tattoo scale. See ARTISTIC-STANDARDS.md.
+5. Reconcile six branch-only reconstruction commits against current canonical tree, inspect individual diffs; no automatic merge. Review upstream archive license/provenance/checksums before copying any code. Keep paid generation disabled unless explicitly budgeted.
+6. Independent staging deploy design with rollback, separate bindings and secrets; no production cutover until explicitly authorized. Flagship renderer/input/native packaging remain separate and unimplemented.

@@ -1,0 +1,5 @@
+# Artistic acceptance
+
+Preserve authored geometry, composition, protected fills and alpha; retain editable vector paths. Use directionally structured/faceted surfaces for planar objects, rounded treatments for curved objects, diffuse treatments for matte materials. Avoid repeated glossy highlight ribbons, indiscriminate metallic finish, excessive concentric bevels, and flattening intended pure-black/near-black occlusion. Maintain contour hierarchy, negative-space separation and controlled color masses. Dark-ink protection is optional; UI default preserves colors whose RGB channels are all <=42. Existing saved effects are not rewritten.
+
+Run artistic-audit and role-finish-audit against actual renderer outputs. Twenty role-finish renders passed in run 47431536757. This proves invariants, not quality preferences. Artist approval and comparison against authorized complex source studies at actual tattoo scale remain required. Keep private references and case-study exports outside public repository and CI. Prefer reversible semantic reconstruction and role assignments over complete redesign.

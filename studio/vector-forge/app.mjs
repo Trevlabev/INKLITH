@@ -15,7 +15,7 @@ import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color
 import {BODY_PARTS,createBodyViewer,drawPlacementAtlas,placementBounds,validateLayout} from "./body-studio.mjs";
 import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.mjs";
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
-import {readPlanarGuides,planarArtboardPath} from "./planar-completion.mjs";
+import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
 import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
@@ -2193,6 +2193,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  if($("planar-load")){
   let planarBase=null,planarVB=null,planarPoints=[],planarDrawing=null,planarOverlay=null;
   const msg=s=>{$("planar-status").textContent=s;};
+  const curved=()=>$("planar-shape").value==="ellipse",guideCount=()=>curved()?2:4,completion=(guides,v)=>curved()?ellipticalArtboardPath(guides,v):planarArtboardPath(guides,v);
+  $("planar-shape").onchange=()=>{$("planar-guides").value="";planarPoints=[];$("planar-guide-help").textContent=curved()?"Two complete, perpendicular diameters sharing a center (x1 y1 x2 y2, percentages). The artist specifies both visible or inferred endpoints.":"Four supporting edge segments in boundary order (x1 y1 x2 y2, percentages).";try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
   function checkPlanarBase(){if(!state||!planarBase||JSON.stringify(state)!==planarBase)throw Error("Artwork changed. Load the current artwork again.");}
   function drawPlanarGuides(){
    if(!planarDrawing||!planarOverlay)return;
@@ -2200,32 +2202,33 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const guides=readPlanarGuides($("planar-guides").value),v=planarVB,xy=p=>[v[0]+p[0]*v[2]/100,v[1]+p[1]*v[3]/100],r=Math.min(v[2],v[3])*.008;
    for(const g of guides){const a=xy(g[0]),b=xy(g[1]);planarOverlay.append(node("path",{d:"M"+a.join(" ")+"L"+b.join(" "),fill:"none",stroke:"#fbbf24","stroke-width":2,"vector-effect":"non-scaling-stroke","stroke-dasharray":"5 3"}));for(const p of [a,b])planarOverlay.append(node("circle",{cx:p[0],cy:p[1],r,fill:"#fbbf24",stroke:"#20182b","stroke-width":1,"vector-effect":"non-scaling-stroke"}));}
    if(planarPoints.length){const p=xy(planarPoints[0]);planarOverlay.append(node("circle",{cx:p[0],cy:p[1],r,fill:"#fbbf24"}));}
-   if(guides.length===4){const q=planarArtboardPath(guides,v);planarOverlay.append(node("path",{d:q.d,fill:"#44c6bb","fill-opacity":".18",stroke:"#44c6bb","stroke-width":2,"stroke-dasharray":"6 3","vector-effect":"non-scaling-stroke"}));msg("Four guides ready. Cyan indicates the inferred full silhouette, not a verified hidden-pixel mask.");}
-   else msg(guides.length+"/4 edges · "+(planarPoints.length?"tap the second endpoint.":"tap two points along the next supporting edge."));
+   if(guides.length===guideCount()){const q=completion(guides,v);planarOverlay.append(node("path",{d:q.d,fill:"#44c6bb","fill-opacity":".18",stroke:"#44c6bb","stroke-width":2,"stroke-dasharray":"6 3","vector-effect":"non-scaling-stroke"}));msg("Guides ready. Cyan indicates the inferred full silhouette, not a verified hidden-pixel mask.");}
+   else msg(guides.length+"/"+guideCount()+(curved()?" diameters":" edges")+" · "+(planarPoints.length?"tap the second endpoint.":curved()?"tap the endpoints of the next diameter.":"tap two points along the next supporting edge."));
   }
   $("planar-load").onclick=()=>{try{
    if(!state)throw Error("Open artwork first.");planarBase=JSON.stringify(state);planarVB=parseViewBox(parse(state.svg).getAttribute("viewBox"));planarPoints=[];
    planarDrawing=reviewClone(state,"planar-guide-");planarDrawing.setAttribute("width","100%");planarDrawing.removeAttribute("height");planarDrawing.style.cssText="width:100%;height:auto;display:block;max-height:340px;cursor:crosshair;touch-action:manipulation";
    planarOverlay=node("g",{"pointer-events":"none"});planarDrawing.append(planarOverlay);$("planar-canvas").replaceChildren(planarDrawing);
-   planarDrawing.addEventListener("click",event=>{try{checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length>=4)throw Error("Four guides entered. Edit coordinates or clear to start again.");const m=planarDrawing.getScreenCTM();if(!m)throw Error("Guide canvas not ready.");const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse()),v=planarVB,x=(p.x-v[0])*100/v[2],y=(p.y-v[1])*100/v[3];if(x<0||x>100||y<0||y>100)throw Error("Tap inside the artboard.");planarPoints.push([Number(x.toFixed(3)),Number(y.toFixed(3))]);if(planarPoints.length===2){guides.push(planarPoints);planarPoints=[];$("planar-guides").value=guides.map(g=>g.flat().join(" ")).join("\n");}drawPlanarGuides();}catch(e){msg(e.message);}});
+   planarDrawing.addEventListener("click",event=>{try{checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length>=guideCount())throw Error("All guides entered. Edit coordinates or clear to start again.");const m=planarDrawing.getScreenCTM();if(!m)throw Error("Guide canvas not ready.");const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse()),v=planarVB,x=(p.x-v[0])*100/v[2],y=(p.y-v[1])*100/v[3];if(x<0||x>100||y<0||y>100)throw Error("Tap inside the artboard.");planarPoints.push([Number(x.toFixed(3)),Number(y.toFixed(3))]);if(planarPoints.length===2){guides.push(planarPoints);planarPoints=[];$("planar-guides").value=guides.map(g=>g.flat().join(" ")).join("\n");}drawPlanarGuides();}catch(e){msg(e.message);}});
    drawPlanarGuides();
   }catch(e){msg(e.message);}};
   $("planar-guides").oninput=()=>{planarPoints=[];try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
   $("planar-clear").onclick=()=>{$("planar-guides").value="";planarPoints=[];try{checkPlanarBase();drawPlanarGuides();}catch(e){msg(e.message);}};
-  $("planar-preview").onclick=()=>{if(localBusy||directorBusy)return;try{
-   checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length!==4)throw Error("Enter four ordered supporting edges.");
-   const q=planarArtboardPath(guides,planarVB),base=structuredClone(state),svg=parse(base.svg),mode=$("planar-mode").value;
+  $("planar-preview").onclick=async()=>{if(localBusy||directorBusy)return;localBusy=true;$("planar-preview").disabled=true;try{
+   checkPlanarBase();const guides=readPlanarGuides($("planar-guides").value);if(guides.length!==guideCount())throw Error(curved()?"Enter two complete diameter guides.":"Enter four ordered supporting edges.");
+   const q=completion(guides,planarVB),base=structuredClone(state),svg=parse(base.svg),mode=$("planar-mode").value,kind=curved()?"elliptical":"planar",strict=$("planar-preserve").checked,key=planarBase;
    if(mode==="replace"){
     const el=lookup(svg,selected);if(!el||el.localName!=="path"||el.parentElement!==svg||!regions(svg).includes(el)||!/^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(el.getAttribute("fill")||"")||base.effects[el.id]||[svg,el].some(e=>["transform","mask","clip-path","opacity","fill-opacity","display","visibility","data-vf-owner","data-vf-sculpt","data-vf-family","data-vf-role"].some(k=>e.hasAttribute(k))))throw Error("Replacement requires an untransformed, top-level, opaque, solid-filled path without effects or masks.");
     if([...svg.querySelectorAll("*")].some(e=>e!==el&&(e.getAttribute("data-vf-owner")===el.id||[...e.attributes].some(a=>a.value.includes("url(#"+el.id+")")||a.name==="href"&&a.value==="#"+el.id))))throw Error("Path is referenced by another component; add behind instead.");
-    el.setAttribute("d",q.d);el.setAttribute("fill-rule","nonzero");
-   }else if(mode==="behind"){
-    const shape=node("path",{id:uid(),d:q.d,fill:$("planar-color").value,stroke:"none","data-vf-label":"Guided planar completion"});
-    const before=[...svg.children].find(e=>!["defs","title","desc"].includes(e.localName));svg.insertBefore(shape,before||null);
+    el.setAttribute("d",q.d);el.setAttribute("fill-rule","nonzero");el.setAttribute("data-vf-label",(label(el).replace(/ · inferred (?:planar|elliptical)$/,"").slice(0,75)+" · inferred "+kind));
+   }else if(mode==="behind"||mode==="behind-selected"){
+    const shape=node("path",{id:uid(),d:q.d,fill:$("planar-color").value,stroke:"none","data-vf-label":kind==="planar"&&mode==="behind"?"Guided planar completion":"Inferred "+kind+" completion"});
+    let before;if(mode==="behind-selected"){before=lookup(svg,selected);if(!before||before.parentElement!==svg||!regions(svg).includes(before)||base.effects[before.id]||svg.hasAttribute("transform"))throw Error("Select an eligible top-level component without a material effect or transformed artboard.");}else before=[...svg.children].find(e=>!["defs","title","desc"].includes(e.localName));svg.insertBefore(shape,before||null);
    }else throw Error("Unknown completion mode.");
-   const next={...base,name:treatmentName(base,"Planar completion"),svg:serial(parse(serial(svg)))};
-   showLocalFinish(next,planarBase,"geometry","Artist-guided planar completion · "+Number(q.area.toFixed(2))+" square artboard units · inferred geometry only");msg("Preview ready. Apply creates a new undoable study; discard preserves the source.");
-  }catch(e){msg(e.message);status(e.message);}};
+   const next={...base,name:treatmentName(base,kind+" completion"),svg:serial(parse(serial(svg)))};
+   let evidence="";if(strict){const ratio=planarVB[2]/planarVB[3],w=Math.max(1,Math.round(768*Math.min(1,ratio))),h=Math.max(1,Math.round(768*Math.min(1,1/ratio)));async function pixels(s){const c=await rasterCanvas(materialize(s.svg,s.effects),w,h);try{return c.getContext("2d").getImageData(0,0,w,h).data;}finally{c.width=c.height=1;}}const delta=completionPixelDelta(await pixels(base),await pixels(next));if(!delta.unchanged)throw Error("Preserve-visible gate refused: "+delta.changed+" rendered pixels changed at "+w+" × "+h+". Adjust guides or explicitly disable the gate to review a visible change.");evidence=" · exact sampled visible match at "+w+" × "+h;}
+   showLocalFinish(next,key,"geometry","Artist-guided "+kind+" completion · "+Number(q.area.toFixed(2))+" square artboard units · inferred geometry only"+evidence);msg("Preview ready. Apply creates a new undoable study; discard preserves the source."+evidence);
+  }catch(e){msg(e.message);status(e.message);}finally{localBusy=false;$("planar-preview").disabled=false;}};
  }
 
  // Geometry studies use a bounded alpha sampling grid and reconstruct editable paths.

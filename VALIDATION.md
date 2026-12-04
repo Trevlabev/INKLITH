@@ -20,3 +20,10 @@ Fixed component batch edge chosen explicitly; fail on memory budget rather than 
 
 ## 0.40.4 independent run completed
 [Run 47433486150](https://github.com/Trevlabev/INKLITH/actions/runs/47433486150) succeeded at 3e6efe4fec1f47835102d8e5f50e9e1c36399022: 416 Lite and 6 flagship tests, build, 48 material cases, 40 artistic cases, 20 role-finish cases, 6 PSD files/211 layers including both 960×1200 fixtures, existing browser workflows, explicit reconstruct/apply/undo, and dedicated tablet pinch/import/duplicate/independent inch sizing/rotation/layout export. Physical iPad/Procreate remains untested. Subsequent safety/test commit adds actual PSD range-download/budget refusal regression and staging configuration guard; check exact new CI outcome.
+
+
+## 0.40.4 final safety and download gate
+[Run 47434198443](https://github.com/Trevlabev/INKLITH/actions/runs/47434198443) passed at bf56d563e1b9a0f2db7a21a2da19ea7843f043ed: 417 Lite + 6 flagship tests, all artistic and PSD audits (211 layers), tablet acceptance, staging boundary and actual PSD batch download (matching 1000 px dimensions, 1500 px refusal, 750 px recovery).
+
+## 0.40.5 candidate
+Artist-guided elliptical path completion from two centered, perpendicular diameters in actual artboard coordinates; bounded extrapolation; behind-selected placement; optional strict visible-pixel preservation (768 px long edge). New unit and browser checks pending. No hidden-pixel recovery claim. No paid generation or deployment.

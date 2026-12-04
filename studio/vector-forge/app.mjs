@@ -274,7 +274,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    let opaque=true;for(let cur=el;cur;cur=cur.parentElement){if(["opacity","fill-opacity"].some(k=>cur.hasAttribute(k)&&Number(cur.getAttribute(k))!==1)){opaque=false;break;}}
    return {id:el.id,role:el.getAttribute("data-vf-art-role")||"",color,eligible:surfaceEligible(el)&&!el.closest("[mask],[clip-path],[data-vf-sculpt]")&&!owned.has(el.id)&&opaque};
   });
-  return planSceneMaterial(descriptors,state.effects,{material:$("scene-material").value,strength:Number($("scene-material-strength").value)/100,angle:Number($("scene-material-angle").value),replaceExisting:$("scene-material-replace").checked});
+  return planSceneMaterial(descriptors,state.effects,{material:$("scene-material").value,strength:Number($("scene-material-strength").value)/100,angle:Number($("scene-material-angle").value),replaceExisting:$("scene-material-replace").checked,form:$("scene-material-form").value,protectInk:$("scene-material-protect-ink").checked});
  }
  function sceneMaterialStatus(){
   if(!state)return;
@@ -283,7 +283,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    $("scene-material-preview").disabled=!plan.changed||directorBusy||localBusy;
   }catch(e){$("scene-material-status").textContent=e.message;$("scene-material-preview").disabled=true;}
  }
- for(const id of ["scene-material","scene-material-strength","scene-material-angle","scene-material-replace"])$(id).addEventListener("input",sceneMaterialStatus);
+ for(const id of ["scene-material","scene-material-strength","scene-material-angle","scene-material-replace","scene-material-form","scene-material-protect-ink"])$(id).addEventListener("input",sceneMaterialStatus);
  $("scene-material-preview").onclick=()=>{if(localBusy||directorBusy)return;try{
   const key=JSON.stringify(state),plan=localSceneMaterialPlan();if(!plan.changed)throw Error("No eligible tagged base or plane regions.");
   const next={...structuredClone(state),effects:plan.effects,name:treatmentName(state,"Role-aware material")};

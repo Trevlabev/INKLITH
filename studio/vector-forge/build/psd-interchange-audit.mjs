@@ -26,8 +26,8 @@ try{
    for(let i=0;i<atoms.length;i++){const l=await raster(isolatePSDLayer(svg,"components",i,i+1));g.drawImage(l.c,0,0);const p=cropPSDLayer(atoms[i].name,l.pixels,w,h);layers.push(p);expected.push({name:p.name,left:p.left,top:p.top,width:p.width,height:p.height,rgba:toB64(p.rgba)})}
    const merged=g.getImageData(0,0,w,h).data,comparison=comparePSDComposite(master.pixels,merged);
    if(!comparison.acceptable)throw Error(f.id+" source recomposition mismatch "+JSON.stringify(comparison));
-   const bytes=await writeVerifiedPSD(w,h,layers,merged);
-   records.push({id:f.id,w,h,expectedCount:atoms.length,comparison,bytes:toB64(bytes),source:master.c.toDataURL("image/png"),merged:toB64(merged),layers:expected});
+   const bytes=await writeVerifiedPSD(w,h,layers,merged);if(bytes.byteLength<26)throw Error('Empty PSD bytes');
+   records.push({id:f.id,w,h,expectedCount:atoms.length,comparison,bytes:toB64(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)),source:master.c.toDataURL("image/png"),merged:toB64(merged),layers:expected});
   }
   return records;
  });

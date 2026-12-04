@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.zip
+*.psd
+*.psb
+*.tmp
+private/
+local-artwork/
+studio/vector-forge/worker/public/

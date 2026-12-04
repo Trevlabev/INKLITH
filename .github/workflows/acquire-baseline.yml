@@ -1,0 +1,156 @@
+name: INKLITH source acquisition and baseline QA
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/acquire-baseline.yml']
+  workflow_dispatch:
+    inputs:
+      webkit:
+        description: Run experimental WebKit check
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: inklith-acquisition
+  cancel-in-progress: false
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    outputs:
+      commit: ${{ steps.acquire.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Import exact public baseline without production deployment
+        id: acquire
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_sha=10bb4375752b6c672645fe7e2875e7d82bd3a1a5
+          if [ -e studio ]; then
+            for pair in "studio/vector-forge 4c8d128ddb3d956fa09c4347fcb7ba933cf8083b" "studio/inklith ce4aad900e6002ad7719e542b26c1328d6162d8b" "studio/asset-core f8d5916003e3b98e5c6b3cbea7ed03f5fcc3d742"; do
+              read -r p expected <<< "$pair"
+              test "$(git rev-parse "HEAD:$p")" = "$expected" || { echo "Existing source differs; refusing to overwrite"; exit 1; }
+            done
+            echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          src=$(mktemp -d)
+          trap 'rm -rf "$src"' EXIT
+          git -C "$src" init -q
+          git -C "$src" fetch --no-tags --depth=1 https://github.com/Trevlabev/GreenKappa-Labs.git "$source_sha"
+          test "$(git -C "$src" rev-parse FETCH_HEAD)" = "$source_sha"
+          git -C "$src" archive FETCH_HEAD studio/vector-forge studio/inklith studio/asset-core | tar -xf -
+          git add -f studio/vector-forge studio/inklith studio/asset-core
+          tree=$(git write-tree)
+          for pair in "studio/vector-forge 4c8d128ddb3d956fa09c4347fcb7ba933cf8083b" "studio/inklith ce4aad900e6002ad7719e542b26c1328d6162d8b" "studio/asset-core f8d5916003e3b98e5c6b3cbea7ed03f5fcc3d742"; do
+            read -r p expected <<< "$pair"
+            actual=$(git rev-parse "$tree:$p")
+            echo "$p $actual"
+            test "$actual" = "$expected"
+          done
+          test "$(git ls-files studio | wc -l)" -eq 255
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Acquire exact INKLITHLite 0.40.1 and flagship baseline" -m "Source: Trevlabev/GreenKappa-Labs@10bb4375752b6c672645fe7e2875e7d82bd3a1a5"
+          git push origin HEAD:main
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  quality:
+    needs: acquire
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: studio/vector-forge
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.acquire.outputs.commit }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax checks
+        run: |
+          find . -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+          find worker -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
+      - name: Complete Node regression suite
+        run: node --test tests/*.test.mjs worker/*.test.mjs
+      - name: Validate flagship document foundation
+        run: node --test ../inklith/document.test.mjs
+      - name: Build private Worker asset bundle
+        run: node worker/prepare.mjs
+      - name: Verify packaged modules
+        run: |
+          test -s worker/public/index.html
+          test -s worker/public/app.mjs
+          test -s worker/public/quality.mjs
+          test -s worker/public/composition-state.mjs
+          test -s worker/public/transform-tools.mjs
+          test -s worker/public/workspace-routes.mjs
+          test -s worker/public/surface-warp.mjs
+          test -s worker/public/document-model.mjs
+          test -s worker/public/raster-paint.mjs
+          test -s worker/public/image-revision-region.mjs
+          test -s worker/public/artistic-scene.mjs
+          test -s worker/public/scene-material.mjs
+          if test -f asset-core-runtime.mjs; then
+            test -s worker/public/asset-core-runtime.mjs
+            test -s worker/public/asset-core/original/lineweight-profiles.json
+            test -s worker/public/asset-core/vendor/makehuman/base.obj
+          fi
+          test -s worker/public/brand/design-tokens.css
+      - name: Install browser test runner on supported Ubuntu
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install chromium --with-deps
+      - name: Desktop, phone and tablet browser workflows
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory worker/public > /tmp/inklith-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8765/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node build/material-render-audit.mjs /tmp/inklith-material-audit
+          node build/artistic-audit.mjs /tmp/inklith-artistic-audit
+          node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
+          node tests/mobile-workflows.smoke.mjs
+          node tests/hybrid-browser.smoke.mjs
+      - name: Retain actual material render audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-material-audit
+          path: /tmp/inklith-material-audit/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain artistic corpus audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-artistic-audit
+          path: /tmp/inklith-artistic-audit/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain guided completion audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inklith-planar-completion
+          path: /tmp/inklith-planar-completion/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Optional WebKit diagnostic
+        if: github.event_name == 'workflow_dispatch' && inputs.webkit
+        run: |
+          npx playwright install webkit --with-deps
+          node tests/mobile-browser-smoke.mjs

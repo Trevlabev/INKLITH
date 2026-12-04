@@ -1,0 +1,3 @@
+# Deployment boundary
+
+The copied Worker configuration is an upstream reference and currently names the existing production Worker. **Do not deploy it from this repository.** The acquisition workflow has no deployment job or provider secrets. The original repository remains the deployment authority until a separately tested cutover. New staging configuration must use an independent Worker name, independent bindings and storage, no inherited credentials, and a documented rollback. Verify exact live revision, authenticated workflows, data preservation and production authorization independently. Never transfer secret values into repository files.

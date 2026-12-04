@@ -17,3 +17,6 @@ Run 47432742680 reached browser test; earlier regression and PSD gates passed. N
 
 ## 0.40.4 candidate
 Fixed component batch edge chosen explicitly; fail on memory budget rather than silently rescale a batch. Added two production-size PSD audit documents (960×1200; 127 regions and 11-path original oracle study), independent numpy-accelerated checks, and rebuild apply/undo browser regression. Await exact new CI evidence.
+
+## 0.40.4 independent run completed
+[Run 47433486150](https://github.com/Trevlabev/INKLITH/actions/runs/47433486150) succeeded at 3e6efe4fec1f47835102d8e5f50e9e1c36399022: 416 Lite and 6 flagship tests, build, 48 material cases, 40 artistic cases, 20 role-finish cases, 6 PSD files/211 layers including both 960×1200 fixtures, existing browser workflows, explicit reconstruct/apply/undo, and dedicated tablet pinch/import/duplicate/independent inch sizing/rotation/layout export. Physical iPad/Procreate remains untested. Subsequent safety/test commit adds actual PSD range-download/budget refusal regression and staging configuration guard; check exact new CI outcome.

@@ -7,14 +7,15 @@ try{
  const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/api/**",r=>r.fulfill({status:503,contentType:"application/json",body:JSON.stringify({error:"Offline fixture"})}));
  await page.goto("http://127.0.0.1:8765/",{waitUntil:"networkidle"});
- await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({timeout:30000});
+ await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached",timeout:30000});
  await page.locator('.workspaces button[data-workspace="body"]').click();
- await page.locator("#native-save-state").filter({hasText:/Composition autosave ready|Restored unified composition|Composition saved with project/}).waitFor({timeout:30000});
+ await page.locator("#native-save-state").filter({hasText:/Composition autosave ready|Restored unified composition|Composition saved with project/}).waitFor({state:"attached",timeout:30000});
  const canvas=page.locator("#native-uv-preview");
+ await page.locator("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached",timeout:30000});
  await page.locator("#native-mode-orbit").click();
  await canvas.scrollIntoViewIfNeeded();
  const box=await canvas.boundingBox();assert.ok(box&&box.width>120&&box.height>120);
- const x=Math.round(Math.max(box.x+65,Math.min(box.x+box.width/2,755))),y=Math.round(Math.max(box.y+65,Math.min(box.y+box.height/2,1115)));
+ const x=Math.round((Math.max(0,box.x)+Math.min(820,box.x+box.width))/2),y=Math.round((Math.max(0,box.y)+Math.min(1180,box.y+box.height))/2);assert.ok(x-56>=box.x&&x+56<=box.x+box.width);assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.id,{x,y}),"native-uv-preview","Touch point must hit the actual viewport");
  const zoom=Number(await page.locator("#native-zoom").inputValue());
  const cdp=await context.newCDPSession(page);
  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:x-30,y,id:1},{x:x+30,y,id:2}]});
@@ -22,6 +23,7 @@ try{
  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
  await page.waitForFunction(z=>Number(document.querySelector("#native-zoom").value)>z,zoom,{timeout:10000});
  console.log("Tablet two-finger camera zoom PASS");
+ await page.locator("#native-camera-reset").click();
  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=96;c.height=72;const g=c.getContext("2d");g.fillStyle="#341d49";g.fillRect(6,6,84,60);g.fillStyle="#ece4d3";g.fillRect(18,18,60,36);return c.toDataURL().split(",")[1];});
  await page.locator("#native-uv-image").setInputFiles({name:"body-test.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
  await page.waitForFunction(()=>document.querySelector("#native-uv-list").options.length===2,{},{timeout:30000});

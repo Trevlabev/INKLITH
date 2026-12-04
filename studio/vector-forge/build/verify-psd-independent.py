@@ -2,21 +2,24 @@
 import base64, json, sys
 from pathlib import Path
 from PIL import Image
+import numpy as np
 from psd_tools import PSDImage
 
 def check_pixels(expected, actual, limit, label, alpha_limit=0):
     a, b = bytes(expected), bytes(actual)
     assert len(a) == len(b), label + " length mismatch"
-    max_alpha = max(abs(a[i+3]-b[i+3]) for i in range(0,len(a),4))
-    max_premul = max(abs(a[i+c]*a[i+3]-b[i+c]*b[i+3])/255 for i in range(0,len(a),4) for c in range(3))
+    a = np.frombuffer(a, dtype=np.uint8).reshape(-1,4).astype(np.int32)
+    b = np.frombuffer(b, dtype=np.uint8).reshape(-1,4).astype(np.int32)
+    max_alpha = int(np.max(np.abs(a[:,3]-b[:,3])))
+    max_premul = float(np.max(np.abs(a[:,:3]*a[:,3:4]-b[:,:3]*b[:,3:4]))/255)
     assert max_alpha <= alpha_limit, (label, "alpha", max_alpha)
     assert max_premul <= limit, (label, "premultiplied RGB", max_premul)
     return {"alpha_max":max_alpha,"premul_max":max_premul}
 
 def run(root):
     reports=[]
-    fixtures=sorted(root.glob("*.json"))
-    assert len(fixtures)==4, "Four fixture manifests required"
+    fixtures=sorted(p for p in root.glob("*.json") if p.name!="independent-report.json")
+    assert len(fixtures)==6, "Six fixture manifests required"
     for manifest in fixtures:
         f=json.loads(manifest.read_text()); psd=PSDImage.open(root/(f["id"]+".psd"))
         w,h=f["w"],f["h"]; assert psd.size==(w,h); assert len(psd)==f["expectedCount"]

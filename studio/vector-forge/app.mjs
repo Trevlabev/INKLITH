@@ -1877,7 +1877,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const count=mode==="components"?componentCount:mode==="compact"?Math.min(8,groupCount):groupCount;
    if(!count)throw Error("Canvas is empty.");
    if(count>(mode==="components"?PSD_COMPONENT_LIMIT:PSD_MAX_LAYERS))throw Error("Found "+count+" visible layers; choose Automatic or Compact export.");
-   const resolution=Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
+   const resolution=requested==="components"?Number($("psd-component-edge").value):Number($("resolution").value);let [w,h]=mode==="components"?componentExportSize(vb,resolution):psdExportSize(vb,resolution,count);
    let result,master,downsized=false;
    for(let attempt=0;attempt<5;attempt++){
     say(rangeLabel+"Preparing "+count+" "+mode+" at "+w+" × "+h+" px…");
@@ -1886,6 +1886,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     try{result=await renderPSDStack(svg,mode,w,h,master,say);break;}
     catch(e){
      if(e.code!=="PSD_PIXEL_BUDGET"||attempt===4)throw e;
+     if(requested==="components")throw Error("Fixed component batch exceeds the mobile memory budget. Choose fewer components or the same lower batch resolution for every PSD; no batch was silently resized.");
      const edge=Math.max(w,h),ratio=vb[2]/vb[3],areaFactor=Math.min(ratio,1/ratio);
      const safeEdge=Math.floor(Math.sqrt(PSD_STACK_PIXEL_BUDGET/((count+2)*areaFactor)));
      const next=attempt===3?Math.min(edge-1,safeEdge):Math.min(edge-1,Math.floor(edge*Math.min(.8,Math.sqrt(PSD_STACK_PIXEL_BUDGET/e.estimatedPixels)*.90)));

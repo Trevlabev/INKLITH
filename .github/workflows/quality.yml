@@ -115,6 +115,7 @@ jobs:
           node tests/body-touch.smoke.mjs
           node tests/psd-batch.smoke.mjs
           node tests/motion-export.smoke.mjs
+          node tests/auth-desktop.smoke.mjs
       - name: Retain tablet Body Studio evidence
         if: always()
         uses: actions/upload-artifact@v4

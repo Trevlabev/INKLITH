@@ -60,6 +60,16 @@ def check_scope(paths):
     if any(not any(p.startswith(root + "/") for root in ROOTS) or p == CONFIG for p in paths):
         raise RuntimeError("Unexpected staged path outside release scope or protected configuration")
 
+def validate_staged_release(target, want):
+    """Validate the approved bytes and protected scope, not their formatting."""
+    changed = git(target, "diff", "--cached", "--name-only", "-z", binary=True).decode().split("\0")
+    paths = [p for p in changed if p]
+    check_scope(paths)
+    verify_mirror(tree(target, git(target, "write-tree")), want)
+    # A mirror must preserve exact approved blobs. Legacy trailing whitespace
+    # is not a release failure, and must never be silently rewritten here.
+    return paths
+
 def origin_is(root, repo):
     url = git(root, "remote", "get-url", "origin")
     # Never print remote URLs (a misconfigured remote could contain credentials).
@@ -98,13 +108,10 @@ def main(source, target, revision):
         raise RuntimeError("Unexpected staging-only test on production target")
     (target / MARKER).write_text(json.dumps({"format": 1, "canonicalRepository": SOURCE_REPO, "canonicalCommit": revision}, indent=2) + "\n")
     git(target, "add", "-A", "--", *ROOTS)
-    changed = git(target, "diff", "--cached", "--name-only", "-z", binary=True).decode().split("\0")
-    check_scope([p for p in changed if p])
-    verify_mirror(tree(target, git(target, "write-tree")), want)
-    if not any(changed):
+    changed = validate_staged_release(target, want)
+    if not changed:
         print("Already synchronized:", head)
         return
-    git(target, "diff", "--cached", "--check")
     git(target, "config", "user.name", "GreenKappa Labs Release")
     git(target, "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
     git(target, "commit", "-m", "INKLITH release mirror: " + revision)

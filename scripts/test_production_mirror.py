@@ -29,5 +29,28 @@ class MirrorPolicy(unittest.TestCase):
         with self.assertRaises(ValueError):
             sha("not-a-commit")
 
+    def test_staged_exact_blobs_allow_existing_whitespace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            git(root, "init", "-q")
+            git(root, "config", "user.name", "Test")
+            git(root, "config", "user.email", "test@example.invalid")
+            git(root, "commit", "--allow-empty", "-m", "baseline")
+            path = ROOTS[0] + "/approved.mjs"
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(b"export const approved = 1;  \n")
+            (root / MARKER).write_text("{}\n")
+            git(root, "add", "-A")
+            actual = tree(root, git(root, "write-tree"))
+            want = {p: record for p, record in actual.items() if p != MARKER}
+            # Reproduce the old gate's actual failure on approved trailing whitespace.
+            self.assertEqual(subprocess.run(["git", "-C", str(root), "diff", "--cached", "--check"], capture_output=True).returncode, 2)
+            self.assertEqual(set(validate_staged_release(root, want)), {path, MARKER})
+            self.assertEqual((root / path).read_bytes(), b"export const approved = 1;  \n")
+            (root / path).write_bytes(b"export const approved = 2;\n")
+            git(root, "add", "-A")
+            with self.assertRaises(RuntimeError):
+                validate_staged_release(root, want)
+
 if __name__ == "__main__":
     unittest.main()

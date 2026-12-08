@@ -2,10 +2,6 @@ name: INKLITH independent quality
 on:
   push:
     branches: [main]
-    paths:
-      - 'studio/vector-forge/**'
-      - 'studio/asset-core/**'
-      - 'studio/inklith/**'
   pull_request:
     branches: [main]
     paths:
@@ -13,6 +9,8 @@ on:
       - 'studio/asset-core/**'
       - 'studio/inklith/**'
       - '.github/workflows/quality.yml'
+      - 'scripts/production_mirror.py'
+      - 'scripts/test_production_mirror.py'
   workflow_dispatch:
     inputs:
       webkit:
@@ -58,6 +56,9 @@ jobs:
           except Exception as e:
               print("Production probe unavailable:",type(e).__name__)
           PY
+      - name: Verify release mirror logic
+        working-directory: .
+        run: python3 -m unittest discover -s scripts -p 'test_production_mirror.py' -v
       - name: Syntax checks
         run: |
           find . -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
@@ -223,3 +224,49 @@ jobs:
           npx playwright install chromium --with-deps
       - name: Compare native trace with VTracer stacked and cutout
         run: node build/compare-vtracer.mjs /tmp/inklith-vtracer/vtracer-56a0d6a5220dd122c1acc62c7b10b0c93f538707/target/release/vtracer
+
+  production-mirror:
+    needs: quality
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    concurrency:
+      group: inklith-production-mirror
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: canonical
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require destination credential
+        env:
+          SYNC_TOKEN: ${{ secrets.GKL_REPO_SYNC_TOKEN }}
+        run: |
+          if [ -z "$SYNC_TOKEN" ]; then
+            echo "::error::Add GKL_REPO_SYNC_TOKEN to INKLITH Actions repository secrets."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: Trevlabev/GreenKappa-Labs
+          ref: feature/vector-forge-studio
+          path: production
+          token: ${{ secrets.GKL_REPO_SYNC_TOKEN }}
+          fetch-depth: 2
+          persist-credentials: true
+      - name: Synchronize exact approved source to existing Worker branch
+        run: python3 canonical/scripts/production_mirror.py canonical production "$GITHUB_SHA"
+      - name: Release verification handoff
+        run: |
+          mirror=$(git -C production rev-parse HEAD)
+          {
+            echo "## INKLITH release synchronization"
+            echo "Canonical source: $GITHUB_SHA"
+            echo "Production mirror: $mirror"
+            echo "Existing Cloudflare deployment verification: https://github.com/Trevlabev/GreenKappa-Labs/actions/workflows/inklith-lite-quality.yml"
+            echo "Live revision endpoint: https://vector-forge-private.grenkappa459.workers.dev/api/release"
+            echo "A successful mirror push is not proof of a live deployment. Check the destination workflow and exact deployed revision."
+          } >> "$GITHUB_STEP_SUMMARY"

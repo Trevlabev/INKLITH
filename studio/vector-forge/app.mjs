@@ -31,6 +31,7 @@ import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentation
 import {compositeGeometryKey,effectiveProfiles,canRebuildSelected,tracePathRecords,referenceGroups,boundaryBand,compareSeam,nearestSharedPaint,validateCompositeBudget} from "./composite-reconstruction.mjs";
 import {applyCompositeFinish,replaceRegisteredGroup,assertReplaceableGroup} from "./reconstruction-finish.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
+import {createMotionZip,motionRange,motionLayerPath} from "./motion-export.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
@@ -1837,6 +1838,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    return {mode,layers,rebuilt,comparison:comparePSDComposite(master,rebuilt)};
   }finally{composite.width=composite.height=1;}
  }
+ // Registered animation package: same artboard origin, cropped texture plus offsets, optional editable SVG.
+ $("export-motion").onclick=async()=>{
+  const btn=$("export-motion"),notice=$("motion-status");btn.disabled=true;
+  const say=m=>{notice.textContent=m;status(m);};
+  let composite=null,full=null,layer=null,crop=null;
+  try{
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
+   const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
+   const [w,h]=componentExportSize(vb,Number($("motion-edge").value));
+   const start=Number($("motion-start").value||1),end=Number($("motion-end").value||atoms.length);
+   const range=motionRange(atoms.length,start,end,w,h),includeSVG=$("motion-svg").checked,zip=createMotionZip();
+   const prefix=(source.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"inklith")+"-motion";
+   const encode=async c=>{const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!b)throw Error("PNG encoding failed.");return new Uint8Array(await b.arrayBuffer());};
+   const clear=c=>{if(c)c.width=c.height=1;};
+   const pixels=c=>c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+   const chosen=range.count===atoms.length?svg.cloneNode(true):isolatePSDLayer(svg,mode,range.first,range.last);
+   say("Rendering registered artwork master…");
+   full=await rasterCanvas(svg.cloneNode(true),w,h);zip.add("master.png",await encode(full));clear(full);full=null;
+   zip.add("master.svg",serial(svg));zip.add("artwork.json",JSON.stringify(source));
+   composite=document.createElement("canvas");composite.width=w;composite.height=h;const ctx=composite.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Compositing canvas unavailable.");
+   const records=[];
+   for(let i=range.first;i<range.last;i++){
+    say("Preparing motion layer "+(i+1)+" / "+atoms.length+"…");
+    const name=atoms[i].name,isolated=isolatePSDLayer(svg,mode,i,i+1);
+    if(includeSVG)zip.add(motionLayerPath(i,name,"svg"),serial(isolated));
+    layer=await rasterCanvas(isolated,w,h);ctx.drawImage(layer,0,0);
+    const rgba=pixels(layer),box=cropPSDLayer(name,rgba,w,h),path=motionLayerPath(i,name);
+    crop=document.createElement("canvas");crop.width=box.width;crop.height=box.height;
+    const cropCtx=crop.getContext("2d");if(!cropCtx)throw Error("Layer canvas unavailable.");
+    cropCtx.putImageData(new ImageData(new Uint8ClampedArray(box.rgba),box.width,box.height),0,0);
+    zip.add(path,await encode(crop));
+    records.push({index:i,name,png:path,svg:includeSVG?motionLayerPath(i,name,"svg"):null,x:box.left,y:box.top,width:box.width,height:box.height,pivot:[box.left+box.width/2,box.top+box.height/2],empty:!rgba.some((v,j)=>j%4===3&&v!==0)});
+    clear(crop);crop=null;clear(layer);layer=null;
+   }
+   full=await rasterCanvas(chosen,w,h);const comparison=comparePSDComposite(pixels(full),pixels(composite));
+   zip.add("selected-reference.png",await encode(full));zip.add("reassembled.png",await encode(composite));
+   zip.add("manifest.json",JSON.stringify({format:"inklith.motion-package",version:1,sourceName:source.name,artboard:{width:w,height:h,viewBox:vb,origin:"top-left",units:"pixels"},layerOrder:"back-to-front",mode,totalComponents:atoms.length,range:{start,end},comparison,provenance:{method:"INKLITH materialized document layer isolation",sourceImageOrigin:"not inferred",occludedGeometry:"not reconstructed by export",aiDetector:"not evaluated"},layers:records},null,2));
+   zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
+   const blob=zip.finish();download(blob,prefix+"-"+start+"-"+end+".zip");
+   say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
+  }catch(e){say("Motion package failed: "+e.message);}
+  finally{for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=false;}
+ };
  let preparedPSDReference=null,preparedPSDLayers=null;
  function selectedPSDLayerCanvas(){
   if(!preparedPSDLayers)return null;

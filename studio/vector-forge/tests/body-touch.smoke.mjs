@@ -21,17 +21,21 @@ try{
  await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:x-30,y,id:1},{x:x+30,y,id:2}]});
  await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x-56,y,id:1},{x:x+56,y,id:2}]});
  await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
- await page.waitForFunction(z=>Number(document.querySelector("#native-zoom").value)>z,zoom,{timeout:10000});
+ const zoomDeadline=Date.now()+10000;
+ while(Number(await page.locator("#native-zoom").inputValue())<=zoom&&Date.now()<zoomDeadline)await new Promise(resolve=>setTimeout(resolve,100));
+ assert.ok(Number(await page.locator("#native-zoom").inputValue())>zoom,"Tablet pinch must increase camera zoom");
  console.log("Tablet two-finger camera zoom PASS");
  await page.locator("#native-camera-reset").click();
  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=96;c.height=72;const g=c.getContext("2d");g.fillStyle="#341d49";g.fillRect(6,6,84,60);g.fillStyle="#ece4d3";g.fillRect(18,18,60,36);return c.toDataURL().split(",")[1];});
  await page.locator("#native-uv-image").setInputFiles({name:"body-test.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
- await page.waitForFunction(()=>document.querySelector("#native-uv-list").options.length===2,{},{timeout:30000});
+ await page.locator("#native-uv-list option").nth(1).waitFor({state:"attached",timeout:30000});
+ assert.equal(await page.locator("#native-uv-list option").count(),2);
  const first=await page.locator("#native-uv-list").inputValue();assert.ok(first);
  // Inspector controls are real DOM controls; open the mobile inspector if collapsed.
  const inspector=page.locator("#mobile-controls");if(await inspector.count()&&await inspector.isVisible()&&await inspector.getAttribute("aria-expanded")==="false")await inspector.click();
  await page.locator("#native-uv-duplicate").click();
- await page.waitForFunction(()=>document.querySelector("#native-uv-list").options.length===3);
+ await page.locator("#native-uv-list option").nth(2).waitFor({state:"attached",timeout:30000});
+ assert.equal(await page.locator("#native-uv-list option").count(),3);
  const second=await page.locator("#native-uv-list").inputValue();assert.notEqual(first,second);
  await page.locator("#native-uv-lock").uncheck();
  const h=Number(await page.locator("#native-uv-art-height").inputValue());

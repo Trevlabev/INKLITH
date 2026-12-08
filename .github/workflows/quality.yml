@@ -46,6 +46,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Read-only production revision probe
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          try:
+              req=urllib.request.Request("https://vector-forge-private.grenkappa459.workers.dev/api/release",headers={"Cache-Control":"no-cache","Accept":"application/json"})
+              with urllib.request.urlopen(req,timeout=12) as r: commit=json.load(r).get("commit")
+              import re
+              print("Observed production commit:",commit if isinstance(commit,str) and re.fullmatch(r"[0-9a-f]{40}",commit) else "unavailable")
+          except Exception as e:
+              print("Production probe unavailable:",type(e).__name__)
+          PY
       - name: Syntax checks
         run: |
           find . -maxdepth 1 -name '*.mjs' -print0 | xargs -0 -n 1 node --check
@@ -101,6 +113,7 @@ jobs:
           node tests/hybrid-browser.smoke.mjs
           node tests/body-touch.smoke.mjs
           node tests/psd-batch.smoke.mjs
+          node tests/motion-export.smoke.mjs
       - name: Retain tablet Body Studio evidence
         if: always()
         uses: actions/upload-artifact@v4

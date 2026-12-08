@@ -31,6 +31,7 @@ import {extractionSize,extractComponentRGBA,componentFrame,serializeSegmentation
 import {compositeGeometryKey,effectiveProfiles,canRebuildSelected,tracePathRecords,referenceGroups,boundaryBand,compareSeam,nearestSharedPaint,validateCompositeBudget} from "./composite-reconstruction.mjs";
 import {applyCompositeFinish,replaceRegisteredGroup,assertReplaceableGroup} from "./reconstruction-finish.mjs";
 import {extractLinework,lineWeightProfile,variableOutline} from "./linework.mjs";
+import {createMotionZip,motionRange,motionLayerPath} from "./motion-export.mjs";
 import {psdExportSize,PSD_MAX_LAYERS,comparePSDComposite} from "./psd.mjs";
 import {layerAtoms,isolatePSDLayer,cropPSDLayer,componentRange,componentExportSize,repeatedCompositeCount,writeVerifiedPSD,PSD_COMPONENT_LIMIT,PSD_STACK_PIXEL_BUDGET} from "./psd-export.mjs";
 import {strokeOutline,parseViewBox,exportSize,validPaint,materialSettings,moveTransform,editablePath,formatEditablePath,SURFACE_RECIPES,surfaceSettings,surfacePaint,relightSurfaceEffects,surfaceRig,snapshotSurfaceMaps,COMPONENT_OPTICS,FABRICATION_FAMILIES,fabricationSettings,fabricationGeometry,componentTextileSettings,materialRecipe,parseMaterialRecipe,materialRecipeLibrary,upsertMaterialRecipe,builtinMaterialRecipes,MATERIAL_RECIPE_BYTES} from "./core.mjs";
@@ -1497,7 +1498,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function updateMask(fn){try{maskReady();rememberMask();editMask=fn(editMask||new Uint8Array(guideCanvas.width*guideCanvas.height));drawGuide();}catch(e){traceStatus(e.message);}}
  $("trace-guide-edit-mask").onclick=()=>{try{maskReady();const i=Number($("trace-guide-list").value),region=guideRegions[i];if(!region)throw Error("Select a named region first.");resetMaskDraft();editingGuide=i;editMask=partitionSemanticRegions(guideCanvas.width,guideCanvas.height,[region]).labels;$("trace-guide-mode").value="mask";$("trace-guide-name").value=region.name;$("trace-guide-protect").checked=region.protect;syncGuideMode();drawGuide();traceStatus("Edit the mask, then Update named region to commit. Existing region remains unchanged until update.");}catch(e){traceStatus(e.message);}};
  function currentTraceProfile(){return normalizeComponentProfile({detail:Number($("trace-detail").value),colors:Number($("trace-colors").value),minArea:Number($("trace-min").value),removeWhite:$("trace-white").checked,smoothing:$("trace-smooth").checked});}
- function setTraceProfile(p){$("trace-detail").value=p.detail;$("trace-colors").value=p.colors;$("trace-min").value=p.minArea;$("trace-white").checked=p.removeWhite;$("trace-smooth").checked=p.smoothing;}
+ function setTraceProfile(p){$("trace-preset").value="custom";$("trace-detail").value=p.detail;$("trace-colors").value=p.colors;$("trace-min").value=p.minArea;$("trace-white").checked=p.removeWhite;$("trace-smooth").checked=p.smoothing;}
+ const tracePresets=Object.freeze({simple:{detail:128,colors:8,minArea:8,smoothing:false},clean:{detail:192,colors:16,minArea:4,smoothing:true},detail:{detail:320,colors:32,minArea:3,smoothing:true},precision:{detail:448,colors:48,minArea:2,smoothing:true},maximum:{detail:512,colors:64,minArea:1,smoothing:true}});
+ const extendedTrace=p=>p.detail>320||p.colors>32;
+ $("trace-preset").onchange=()=>{if($("trace-start").disabled){$("trace-preset").value="custom";return;}const p=tracePresets[$("trace-preset").value];if(!p)return;const preset=$("trace-preset").value;setTraceProfile({...p,removeWhite:$("trace-white").checked});$("trace-preset").value=preset;discardTrace();syncCompositeControls();traceStatus("Reconstruction level set. For a named component, save these settings as its profile before rebuilding.");};
+ for(const id of ["trace-detail","trace-colors","trace-min","trace-smooth","trace-white"])$(id).addEventListener("change",()=>{$("trace-preset").value="custom";discardTrace();syncCompositeControls();});
  function syncGuideProfile(){
   const r=guideRegions[Number($("trace-guide-list").value)],p=r?.profile;
   $("trace-guide-profile-status").textContent=!r?"No selected component.":p?r.name+" · "+p.detail+" px crop · "+p.colors+" colors · min "+p.minArea+" samples"+(r.protect?" · protection overrides merging/smoothing":""):r.name+" · uses current trace settings.";
@@ -1608,7 +1613,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const reference=previous&&rebuild?previous.reference:await (async()=>{
    traceStatus("Building shared boundary reference…");
    const rgba=traceSample(img,{sx:0,sy:0,sw:W,sh:H,width:w,height:h},regions,null);
-   const result=await compositeWorker(rgba,w,h,{colors:global.colors,minArea:global.minArea,removeWhite:global.removeWhite,smoothing:false,semanticRegions:regions},stale);
+   const result=await compositeWorker(rgba,w,h,{colors:global.colors,minArea:global.minArea,removeWhite:global.removeWhite,smoothing:false,extended:global.colors>32,semanticRegions:regions},stale);
    const records=tracePathRecords(result),groups=referenceGroups(result,records,regions.length),labels=partitionSemanticRegions(w,h,regions).labels;
    return {groups,labels,palette:[...new Set(records.map(p=>p.fill))]};
   })();
@@ -1625,7 +1630,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     let rgba;
     try{rgba=traceSample(img,crop,regions,i);}catch(e){if(!/Region has no owned samples/.test(e.message))throw e;}
     if(rgba&&rgba.some((v,j)=>j%4===3&&v>=96)){
-     const comparison=rgba.slice(),trace=await compositeWorker(rgba,crop.width,crop.height,{colors:profile.colors,minArea:region.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:region.protect?false:profile.smoothing},stale);
+     const comparison=rgba.slice(),trace=await compositeWorker(rgba,crop.width,crop.height,{colors:profile.colors,minArea:region.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:region.protect?false:profile.smoothing,extended:extendedTrace(profile)},stale);
      let result=trace;
      if(!region.protect){try{result=await refineNativeTrace(trace,comparison,{cancelled:stale});}catch(e){if(stale())throw e;}}
      if(stale())throw Error("Reconstruction canceled or source changed.");
@@ -1713,6 +1718,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(stale())throw Error("Canvas or source changed. Trace again.");
    if(!img.complete||!img.naturalWidth)throw Error("Reference is still loading.");
    const component=componentOnly?semanticRegions[componentIndex]:null;if(componentOnly&&!component)throw Error("Select a named component first.");const profile=component?.profile||currentTraceProfile(),crop=component?componentFrame(semanticRegions,componentIndex,img.naturalWidth,img.naturalHeight,profile.detail):null;
+   if(guided&&!crop&&profile.detail>320)throw Error("For Precision or Maximum with named regions, choose independent component or composite scope; full-frame guided partition uses a 320 px grid.");
    const long=profile.detail,scale=Math.min(1,long/Math.max(img.naturalWidth,img.naturalHeight)),width=crop?crop.width:Math.max(1,Math.round(img.naturalWidth*scale)),height=crop?crop.height:Math.max(1,Math.round(img.naturalHeight*scale));
    const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;const ctx=canvas.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Image processing unavailable.");
    if(crop)ctx.drawImage(img,crop.sx,crop.sy,crop.sw,crop.sh,0,0,width,height);else ctx.drawImage(img,0,0,width,height);let rgba=ctx.getImageData(0,0,width,height).data;canvas.width=canvas.height=1;if(crop)rgba=extractComponentRGBA(rgba,width,height,semanticRegions,componentIndex,"source",crop.frame).rgba;const comparison=hybrid?rgba.slice():null;
@@ -1735,7 +1741,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     finally{if(traceGeneration===token)stopTrace();}
    };
    worker.onerror=()=>{if(traceJob===worker){stopTrace();discardTrace();traceStatus("Browser reconstruction failed. Try lower detail.");}};
-   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
+   worker.postMessage({rgba:rgba.buffer,width,height,options:{colors:profile.colors,minArea:component?.protect?1:profile.minArea,removeWhite:profile.removeWhite,smoothing:component?.protect?false:profile.smoothing,extended:extendedTrace(profile),...(guided&&!crop?{semanticRegions}:{})}},[rgba.buffer]);
   }catch(e){if(traceGeneration===token){stopTrace();discardTrace();traceStatus(e.message);}}
  };
  $("trace-apply").onclick=()=>{if(!traceCandidate||JSON.stringify(state)!==traceBase||traceSource()!==traceReference){discardTrace();return traceStatus("Candidate is stale. Trace the current source again.");}const next=traceCandidate,ai=$("trace-source").value==="candidate",guided=$("trace-engine").value==="guided",context=pendingComposite;compositeSession=null;discardTrace();if(guided||context)next.id=uid();if(!ai){$("reference-opacity").value=0;$("reference").style.opacity=0;}else{if(!context||context.kind==="composite")clearAI();next.id=uid();}commit(next,null);committedComposite=context?{id:state.id,session:context.session,baselineSVG:context.baselineSVG}:null;syncCompositeControls();traceStatus(context?"Composite draft applied. Undo restores prior artwork; untouched registered groups can be selectively replaced in this session.":ai?"Editable reconstruction applied as a new local draft. Undo restores prior artwork.":"Editable reconstruction applied. Original reference retained for optional AI review.");};
@@ -1832,6 +1838,49 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    return {mode,layers,rebuilt,comparison:comparePSDComposite(master,rebuilt)};
   }finally{composite.width=composite.height=1;}
  }
+ // Registered animation package: same artboard origin, cropped texture plus offsets, optional editable SVG.
+ $("export-motion").onclick=async()=>{
+  const btn=$("export-motion"),notice=$("motion-status");btn.disabled=true;
+  const say=m=>{notice.textContent=m;status(m);};
+  let composite=null,full=null,layer=null,crop=null;
+  try{
+   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
+   const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
+   const [w,h]=componentExportSize(vb,Number($("motion-edge").value));
+   const start=Number($("motion-start").value||1),end=Number($("motion-end").value||atoms.length);
+   const range=motionRange(atoms.length,start,end,w,h),includeSVG=$("motion-svg").checked,zip=createMotionZip();
+   const prefix=(source.name.replace(/[^a-z0-9_-]+/gi,"-").replace(/^-+|-+$/g,"")||"inklith")+"-motion";
+   const encode=async c=>{const b=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!b)throw Error("PNG encoding failed.");return new Uint8Array(await b.arrayBuffer());};
+   const clear=c=>{if(c)c.width=c.height=1;};
+   const pixels=c=>c.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
+   const chosen=range.count===atoms.length?svg.cloneNode(true):isolatePSDLayer(svg,mode,range.first,range.last);
+   say("Rendering registered artwork master…");
+   full=await rasterCanvas(svg.cloneNode(true),w,h);zip.add("master.png",await encode(full));clear(full);full=null;
+   zip.add("master.svg",serial(svg));zip.add("artwork.json",JSON.stringify(source));
+   composite=document.createElement("canvas");composite.width=w;composite.height=h;const ctx=composite.getContext("2d",{willReadFrequently:true});if(!ctx)throw Error("Compositing canvas unavailable.");
+   const records=[];
+   for(let i=range.first;i<range.last;i++){
+    say("Preparing motion layer "+(i+1)+" / "+atoms.length+"…");
+    const name=atoms[i].name,isolated=isolatePSDLayer(svg,mode,i,i+1);
+    if(includeSVG)zip.add(motionLayerPath(i,name,"svg"),serial(isolated));
+    layer=await rasterCanvas(isolated,w,h);ctx.drawImage(layer,0,0);
+    const rgba=pixels(layer),box=cropPSDLayer(name,rgba,w,h),path=motionLayerPath(i,name);
+    crop=document.createElement("canvas");crop.width=box.width;crop.height=box.height;
+    const cropCtx=crop.getContext("2d");if(!cropCtx)throw Error("Layer canvas unavailable.");
+    cropCtx.putImageData(new ImageData(new Uint8ClampedArray(box.rgba),box.width,box.height),0,0);
+    zip.add(path,await encode(crop));
+    records.push({index:i,name,png:path,svg:includeSVG?motionLayerPath(i,name,"svg"):null,x:box.left,y:box.top,width:box.width,height:box.height,pivot:[box.left+box.width/2,box.top+box.height/2],empty:!rgba.some((v,j)=>j%4===3&&v!==0)});
+    clear(crop);crop=null;clear(layer);layer=null;
+   }
+   full=await rasterCanvas(chosen,w,h);const comparison=comparePSDComposite(pixels(full),pixels(composite));
+   zip.add("selected-reference.png",await encode(full));zip.add("reassembled.png",await encode(composite));
+   zip.add("manifest.json",JSON.stringify({format:"inklith.motion-package",version:1,sourceName:source.name,artboard:{width:w,height:h,viewBox:vb,origin:"top-left",units:"pixels"},layerOrder:"back-to-front",mode,totalComponents:atoms.length,range:{start,end},comparison,provenance:{method:"INKLITH materialized document layer isolation",sourceImageOrigin:"not inferred",occludedGeometry:"not reconstructed by export",aiDetector:"not evaluated"},layers:records},null,2));
+   zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
+   const blob=zip.finish();download(blob,prefix+"-"+start+"-"+end+".zip");
+   say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
+  }catch(e){say("Motion package failed: "+e.message);}
+  finally{for(const c of [full,layer,crop,composite])if(c)c.width=c.height=1;btn.disabled=false;}
+ };
  let preparedPSDReference=null,preparedPSDLayers=null;
  function selectedPSDLayerCanvas(){
   if(!preparedPSDLayers)return null;

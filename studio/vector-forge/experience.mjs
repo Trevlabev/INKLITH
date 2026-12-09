@@ -296,7 +296,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience");
   for(const el of [brief,refPanel,artistic,workflowBox])el.hidden=!active;
   for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
-  tools.d.hidden=layers.hidden=edit.d.hidden=active;
+  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["body3d","placement"].includes(body.dataset.activePanel));
   if(active){
    if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
    for(const {node,host} of slots)if(node.parentNode!==host)host.append(node);

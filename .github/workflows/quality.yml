@@ -13,6 +13,10 @@ on:
       - 'scripts/test_production_mirror.py'
   workflow_dispatch:
     inputs:
+      release_production:
+        description: Explicitly authorize synchronization to the existing production Worker source branch
+        type: boolean
+        default: false
       webkit:
         description: Run experimental WebKit diagnostics
         type: boolean
@@ -234,7 +238,7 @@ jobs:
 
   production-mirror:
     needs: quality
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_production == true
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

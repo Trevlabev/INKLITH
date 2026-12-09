@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions} from "../experience.mjs";
+import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -31,4 +31,12 @@ test("QuickMenu accepts only known commands and recovers malformed preferences",
  assert.deepEqual(normalizeQuickActions(["shape","__proto__",null,"undo","fit","save","extra"]),["shape","draw","brush","undo","fit","save"]);
  assert.equal(new Set(QUICK_ACTIONS.map(a=>a.id)).size,QUICK_ACTIONS.length);
  for(const a of QUICK_ACTIONS.filter(a=>a.kind!=="panel"))assert.ok(html.includes('id="'+a.target+'"'),a.target);
+});
+
+test("Director input summary describes enabled artwork and image reference controls",()=>{
+ assert.deepEqual(Object.keys(DIRECTOR_INTENT).sort(),["create","critique","edit","reconstruct"]);
+ assert.deepEqual(directorInputs({task:"create"}),{canvas:false,reference:false,portfolio:false});
+ assert.deepEqual(directorInputs({task:"edit",reference:true,referenceLoaded:true,portfolio:true}),{canvas:true,reference:true,portfolio:true});
+ assert.deepEqual(directorInputs({task:"create",reference:true,referenceLoaded:false,portfolio:true,imageNative:true}),{canvas:false,reference:false,portfolio:false});
+ assert.equal(directorInputs({task:"create",canvas:true}).canvas,true);
 });

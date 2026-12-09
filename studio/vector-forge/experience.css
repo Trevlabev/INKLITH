@@ -179,3 +179,40 @@ body.experience #project-stage .project-stage-actions button{flex:1 1 auto}
 body.experience #viewport,body.experience #stage{touch-action:none;overscroll-behavior:contain}
 body.experience #experience-view .experience-pop select{font-size:16px}
 }
+
+/* Phase 5: intention-first Director; retain original inputs, requests and review engine. */
+@media screen{
+body.experience[data-active-panel=ai] #phone-director-settings{display:none!important}
+body.experience[data-active-panel=ai] .ik-empty-proposal{display:none}
+body.experience[data-active-panel=ai] .task-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;background:transparent;padding:0;border:0;margin:8px 0}
+body.experience[data-active-panel=ai] .task-tabs button{min-height:46px;border:1px solid var(--edge);border-radius:8px;background:var(--raised)}
+body.experience[data-active-panel=ai] .task-tabs button[aria-pressed=true]{background:var(--raised);color:var(--ink);border-color:#8756c9;box-shadow:inset 3px 0 #8756c9}
+body.experience .experience-director-brief,body.experience .experience-director-reference,body.experience .experience-director-artistic,body.experience .experience-director-workflow,body.experience .experience-director-proposal{padding:12px;margin:10px 0;border:1px solid var(--edge);border-radius:12px;background:var(--raised)}
+body.experience .experience-director-brief h3,body.experience .experience-director-reference h3,body.experience .experience-director-workflow h3{margin:0 0 6px;font-size:14px}
+body.experience .experience-director-brief textarea{min-height:130px;line-height:1.5}
+body.experience .experience-brief-count{font-size:11px;color:var(--muted)}
+body.experience .experience-reference-body{display:flex;align-items:center;gap:8px}
+body.experience .experience-reference-image{width:76px;height:76px;object-fit:contain;background:var(--input);border-radius:7px;border:1px solid var(--edge)}
+body.experience .experience-reference-controls{display:grid;gap:4px}
+body.experience .experience-reference-controls .file,body.experience .experience-reference-controls>button{min-height:44px}
+body.experience .experience-input-summary{font-size:12px;line-height:1.5;color:var(--ink);margin:8px 0 0;border-top:1px solid var(--edge);padding-top:8px}
+body.experience .experience-director-artistic>summary{font-weight:650;cursor:pointer;min-height:44px;display:flex;align-items:center}
+body.experience .experience-director-artistic>summary::before{content:"▸";margin-right:8px}
+body.experience .experience-director-artistic[open]>summary::before{content:"▾"}
+body.experience .experience-director-art-host h3{margin:12px 0 6px}
+body.experience[data-active-panel=ai] #ai-action-dock{border-top:1px solid var(--edge);padding:10px 12px}
+body.experience[data-active-panel=ai] #ai-submit{background:#8756c9;border-color:#8756c9;color:#fff;min-height:48px}
+body.experience[data-active-panel=ai] #review-board .review-actions{gap:6px;justify-content:flex-end}
+body.experience[data-active-panel=ai] #review-board .review-actions button{min-height:44px}
+body.experience[data-active-panel=ai] #review-board #review-apply{background:#32b9af;border-color:#32b9af;color:#141417}
+body.experience[data-active-panel=ai] #review-board .review-panes{padding:8px;gap:8px}
+body.experience #experience-director-brief-button[aria-pressed=true]{background:var(--raised);box-shadow:inset 0 -2px #8756c9;color:var(--ink);border-color:var(--edge)}
+}
+@media screen and (min-width:901px){
+body.experience[data-active-panel=ai]:not(.inspector-collapsed):not(.focus) main{grid-template-columns:minmax(0,1fr) minmax(350px,410px)}
+}
+@media screen and (max-width:600px){
+body.experience[data-active-panel=ai] #review-board .review-actions>span{display:block;flex-basis:100%;font-size:10px}
+body.experience[data-active-panel=ai] #review-board .review-actions button{flex:1 1 auto}
+body.experience .experience-director-brief,body.experience .experience-director-reference,body.experience .experience-director-artistic,body.experience .experience-director-workflow{padding:9px;margin:6px 0}
+}

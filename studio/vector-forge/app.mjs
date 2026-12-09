@@ -707,7 +707,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function openReview(){
   reviewKind="ai";syncCandidateGallery();$("review-board").classList.remove("linework-review");document.querySelector(".review-toolbar>strong").textContent="Review proposal";$("review-refine").hidden=hasEmbeddedRaster(aiMaster?.svg);$("review-trace").hidden=!hasEmbeddedRaster(aiMaster?.svg);$("review-trace").disabled=directorBusy;syncAuditExports();
   if(!aiCandidate||JSON.stringify(state)!==aiBase)return aiMessage("Proposal is stale. Request a fresh revision.");
-  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
+  try{$("review-before").replaceChildren(reviewClone(state,"before-"));$("review-after").replaceChildren(reviewClone(aiCandidate,"after-"));$("viewport").hidden=true;$("review-board").hidden=false;setReviewView(isPhone()?"candidate":reviewView);if(document.body.classList.contains("experience")&&activeWorkspace==="ai"&&!mobileMedia.matches&&!document.body.classList.contains("inspector-collapsed"))$("inspector-toggle").click();}catch(e){closeReview();aiMessage("Comparison unavailable: "+e.message);}
  }
  for(const b of document.querySelectorAll("[data-review]"))b.onclick=()=>setReviewView(b.dataset.review);
  $("review-open").onclick=openReview;$("review-close").onclick=closeReview;
@@ -2807,12 +2807,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const drag=$("phone-sheet-handle");if(drag)drag.setAttribute("aria-label","Change control sheet; swipe up to expand or down to collapse");
   updatePhoneDirector();syncPhoneActions();
  }
- function restorePhonePrompt(){const marker=$("phone-prompt-origin"),prompt=$("ai-prompt")?.closest("label");if(marker&&prompt&&marker.nextElementSibling!==prompt)marker.after(prompt);}
+ function restorePhonePrompt(){if(document.body.classList.contains("experience")&&document.body.dataset.activePanel==="ai")return;const marker=$("phone-prompt-origin"),prompt=$("ai-prompt")?.closest("label");if(marker&&prompt&&marker.nextElementSibling!==prompt)marker.after(prompt);}
  function updatePhoneDirector(){const b=document.body,button=$("phone-director-settings");if(!button)return;
   const advanced=$("ai-workflow").value==="advanced",quick=isPhone()&&!advanced&&button.dataset.expanded!=="true";
   b.classList.toggle("phone-quick-director",quick);button.setAttribute("aria-expanded",String(!quick));button.textContent=quick?"All artistic settings":"Compact brief";
   button.disabled=advanced;
   const prompt=$("ai-prompt").closest("label"),task=$("ai-mode").closest("label");
+  if(b.classList.contains("experience")&&b.dataset.activePanel==="ai")return;
   if(isPhone()&&task.nextElementSibling!==prompt)task.after(prompt);else if(!isPhone())restorePhonePrompt();
  }
  function syncPhoneActions(){const row=$("phone-context-actions");if(!phoneShellReady||!row||!isPhone())return;

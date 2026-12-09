@@ -62,6 +62,15 @@ export function normalizeQuickActions(saved){
  const valid=new Set(QUICK_ACTIONS.map(a=>a.id));
  return DEFAULT_QUICK_ACTIONS.map((fallback,i)=>Array.isArray(saved)&&valid.has(saved[i])?saved[i]:fallback);
 }
+export const DIRECTOR_INTENT=Object.freeze({
+ create:{title:"Create a new design",hint:"Describe a subject, composition and visual direction. Existing artwork is optional."},
+ edit:{title:"Revise this artwork",hint:"Describe what should change and what should remain. Current artwork is included."},
+ reconstruct:{title:"Rebuild this artwork",hint:"Describe the intended editable reconstruction. Current artwork is included."},
+ critique:{title:"Critique this artwork",hint:"Ask for a focused artistic assessment. Current artwork is included."}
+});
+export function directorInputs({task,canvas=false,reference=false,referenceLoaded=false,portfolio=false,imageNative=false}){
+ return {canvas:task!=="create"||canvas,reference:reference&&referenceLoaded,portfolio:portfolio&&!imageNative};
+}
 const pref="inklith.experience.preview.v1";
 export function installExperience(doc=document){
  const $=id=>doc.getElementById(id),body=doc.body,legacy=doc.querySelector(".workspaces"),account=doc.querySelector(".account-pop");
@@ -244,6 +253,75 @@ export function installExperience(doc=document){
  for(const el of [fingerInput,gestureInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);}catch{}});
  fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);view.content.append(make("h3","","Touch & Pencil"),fingerLabel,gestureLabel,make("p","hint","Two-finger tap: undo. Three-finger tap: redo. Two fingers move, zoom and rotate the canvas. Hold three fingers to open QuickMenu when enabled."));
  doc.addEventListener("inklith-experience-quick",()=>{if(!quickHost.hidden){closeMenus();shortcut.d.open=true;shortcut.s.focus();}});
+ // Director: move actual controls, not copies, and preserve the existing provider boundary.
+ const director=doc.querySelector('[data-panel="ai"]'),prompt=$("ai-prompt").closest("label"),taskTabs=director.querySelector(".task-tabs"),taskLabel=$("ai-mode").closest("label");
+ const brief=make("div","experience-director-brief");brief.id="experience-director-brief";
+ const intentTitle=make("h3","experience-director-intent"),intentHint=make("p","hint"),briefCount=make("small","experience-brief-count");
+ brief.append(intentTitle,intentHint,briefCount);taskLabel.after(brief);
+ const refPanel=make("div","experience-director-reference");refPanel.id="experience-director-reference";
+ const refHeader=make("h3","","References & inputs"),refBody=make("div","experience-reference-body"),refImage=make("img","experience-reference-image");refImage.alt="Local reference preview";refImage.hidden=true;
+ const refStatus=make("p","hint"),refControls=make("div","experience-reference-controls"),inputSummary=make("p","experience-input-summary");inputSummary.setAttribute("role","status");
+ refBody.append(refImage,refStatus);refPanel.append(refHeader,refBody,refControls,inputSummary);brief.after(refPanel);
+ const artistic=make("details","experience-director-artistic");artistic.id="experience-director-artistic";
+ artistic.append(make("summary","","Art direction & finish"));const artHost=make("div","experience-director-art-host");artistic.append(artHost);refPanel.after(artistic);
+ const workflowBox=make("div","experience-director-workflow");workflowBox.id="experience-director-workflow";workflowBox.append(make("h3","","Workflow & generation"));artistic.after(workflowBox);
+ const proposalNotice=make("div","experience-director-proposal");proposalNotice.hidden=true;
+ const proposalText=make("p","hint","A proposal is ready to inspect. The original remains unchanged until Apply.");
+ proposalNotice.append(proposalText,button("Open proposal review",()=>showDirectorReview()));workflowBox.after(proposalNotice);
+ // Mark each original location; the classic layout restores the same nodes.
+ const slots=[];
+ function slot(node,host){if(!node)return;const marker=doc.createComment("director control origin");node.before(marker);slots.push({node,marker,host});}
+ const finishFirst=$("ai-finish").closest("label"),promptMarker=$("phone-prompt-origin");
+ // Existing phone disclosure has already tagged the original artistic controls.
+ for(let node=finishFirst;node&&node!==promptMarker;){
+  const next=node.nextElementSibling;if(node.id!=="phone-director-settings"&&node!==prompt)slot(node,artHost);node=next;
+ }
+ slot($("ai-workflow").closest("label"),workflowBox);slot($("ai-workflow-hint"),workflowBox);
+ for(const id of ["ai-create-context","ai-portfolio"]){const el=$(id);slot(id==="ai-portfolio"?el.closest("label"):el,refControls);}
+ slot($("import-reference").closest("label"),refControls);slot($("clear-reference"),refControls);slot($("ai-reference").closest("label"),refControls);
+ slot($("ai-engine-controls"),workflowBox);slot($("ai-plan-panel"),workflowBox);
+ // Privacy and consent remain original controls; no request is triggered by a UI action here.
+ const directorBrief=button("Brief",()=>showDirectorBrief(),"experience-direct");directorBrief.id="experience-director-brief-button";
+ const directorReview=button("Review",()=>showDirectorReview(),"experience-direct");directorReview.id="experience-director-review-button";
+ const directorArt=button("Art settings",()=>{showDirectorBrief();artistic.open=true;artistic.scrollIntoView({block:"nearest"});},"experience-direct");directorArt.id="experience-director-art-button";
+ view.d.before(directorBrief,directorReview,directorArt);
+ function showDirectorBrief(){closeMenus();inspector(true,true);brief.scrollIntoView({block:"start"});}
+ function showDirectorReview(){closeMenus();if($("review-open").hidden||$("ai-submit").disabled)return;if(invoke("review-open")&&!$("review-board").hidden)inspector(false);}
+ function syncDirectorLayout(){
+  const active=body.classList.contains("experience")&&body.dataset.activePanel==="ai";
+  const enabled=body.classList.contains("experience");
+  for(const el of [brief,refPanel,artistic,workflowBox])el.hidden=!active;
+  for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
+  tools.d.hidden=layers.hidden=edit.d.hidden=active;
+  if(active){
+   if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
+   for(const {node,host} of slots)if(node.parentNode!==host)host.append(node);
+  }else{
+   for(const {node,marker} of slots)if(marker.nextSibling!==node)marker.after(node);
+   const home=phone()?taskLabel:promptMarker;if(home.nextSibling!==prompt)home.after(prompt);
+   artistic.open=false;
+  }
+  const task=$("ai-mode").value,intent=DIRECTOR_INTENT[task]||DIRECTOR_INTENT.edit;
+  intentTitle.textContent=intent.title;intentHint.textContent=intent.hint;
+  briefCount.textContent=$("ai-prompt").value.length.toLocaleString()+" / 8,000 brief characters · artistic settings share request budget";
+  const reference=$("reference"),loaded=!reference.hidden&&!!reference.getAttribute("src");
+  refImage.hidden=!loaded;
+  if(loaded){const src=reference.getAttribute("src");if(refImage.getAttribute("src")!==src)refImage.setAttribute("src",src);}else if(refImage.hasAttribute("src"))refImage.removeAttribute("src");
+  refStatus.textContent=loaded?"Reference loaded locally. It is excluded from artwork exports.":"No reference image loaded. Optional: PNG, JPEG or WebP up to 20 MB.";
+  const imageNative=task==="create"&&$("ai-workflow").value==="advanced"&&$("ai-engine").value==="image";
+  const inputs=directorInputs({task,canvas:$("ai-include-canvas").checked,reference:$("ai-reference").checked,referenceLoaded:loaded,portfolio:$("ai-portfolio").checked,imageNative});
+  const included=[inputs.canvas?"current artwork":null,inputs.reference?"loaded reference preview":null,inputs.portfolio?"approved portfolio references":null].filter(Boolean);
+  inputSummary.textContent="Paid request: brief and settings"+(included.length?"; also "+included.join(", "):"; no artwork/reference inputs enabled")+". "+(imageNative&&$("ai-portfolio").checked?"Disable private portfolio for the image engine before generating.":imageNative&&(inputs.canvas||inputs.reference)&&!$("ai-image-allow-inputs").checked?"Image-input permission required before generation.":"Review enabled inputs before submitting.");
+  const ready=!$("review-open").hidden,busy=$("ai-submit").disabled;
+  proposalNotice.hidden=!active||!ready;
+  directorReview.disabled=!ready||busy;directorReview.textContent=busy?"Working…":"Review";
+  directorBrief.setAttribute("aria-pressed",String(active&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")));
+  if(!enabled)proposalNotice.hidden=true;
+ }
+ for(const id of ["ai-prompt","ai-mode","ai-workflow","ai-engine","ai-include-canvas","ai-reference","ai-portfolio","ai-image-allow-inputs"])for(const event of ["input","change"])$(id).addEventListener(event,syncDirectorLayout);
+ const directorObserver=new MutationObserver(syncDirectorLayout);
+ directorObserver.observe($("reference"),{attributes:true,attributeFilter:["hidden","src"]});
+ for(const id of ["review-open","ai-submit","review-board"])directorObserver.observe($(id),{attributes:true,attributeFilter:["hidden","disabled"]});
  const leftHand=button("Move paint controls to right",()=>{const right=!body.classList.contains("experience-rail-right");body.classList.toggle("experience-rail-right",right);leftHand.textContent=right?"Move paint controls to left":"Move paint controls to right";try{localStorage.setItem("inklith.experience.railSide",right?"right":"left");}catch{}});
  view.content.append(leftHand);
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
@@ -264,7 +342,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   if(rail.hidden){ink.d.open=false;library.d.open=false;}
   layers.setAttribute("aria-expanded",String(body.dataset.activePanel==="layers"&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")&&!body.classList.contains("focus")));
-  syncLayerActions();syncGallery();syncShortcuts();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -272,7 +350,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls");}
-  syncLayerActions();syncGallery();syncShortcuts();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target))closeMenus();});

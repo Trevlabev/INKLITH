@@ -29,6 +29,26 @@ try{
  const m=JSON.parse(entries.get("manifest.json").toString());assert.equal(m.format,"inklith.motion-package");assert.deepEqual([m.artboard.width,m.artboard.height],[1000,1000]);assert.equal(m.layers.length,2);assert.equal(m.comparison.acceptable,true);assert.deepEqual(m.layers.map(x=>[x.x,x.y,x.width,x.height]),[[100,200,300,400],[300,400,400,400]]);
  for(const x of m.layers){const png=entries.get(x.png);assert.equal(png.readUInt32BE(16),x.width);assert.equal(png.readUInt32BE(20),x.height);assert.ok(entries.has(x.svg));}
  for(const n of ["master.png","master.svg","artwork.json","selected-reference.png","reassembled.png","README.txt"])assert.ok(entries.has(n),n);
+ const originalBytes=await readFile(await download.path());
+ const verification=await page.evaluate(async bytes=>{
+  const {openMotionPackage,readMotionSidecar,writeMotionSidecar}=await import("./motion-preview.mjs");
+  const {editMotion}=await import("./motion-scene.mjs");
+  const session=await openMotionPackage(Uint8Array.from(bytes));
+  try{
+   const source=session.initial(),canvas=document.createElement("canvas");canvas.width=canvas.height=1000;
+   session.renderer(source).render(canvas,0);
+   const before=[...canvas.getContext("2d").getImageData(150,250,1,1).data];
+   const edited=editMotion(source,{type:"set-key",objectId:source.objects[0].id,channel:"x",key:{ms:1000,value:200,ease:"linear"}});
+   const roundtrip=readMotionSidecar(new Uint8Array(await writeMotionSidecar(edited,session).arrayBuffer()),session);
+   session.renderer(roundtrip).render(canvas,1000);
+   const after=[...canvas.getContext("2d").getImageData(150,250,1,1).data];
+   const moved=[...canvas.getContext("2d").getImageData(350,250,1,1).data];
+   let rejected=false;try{session.validate({...edited,source:{...edited.source,manifestSHA256:"0".repeat(64)}});}catch{rejected=true;}
+   return {before,after,moved,rejected,comparison:session.comparison,sourceTracks:source.tracks.length};
+  }finally{session.dispose();}
+ },[...originalBytes]);
+ assert.deepEqual(verification.before,[255,0,0,255]);assert.deepEqual(verification.after,[0,0,0,0]);assert.deepEqual(verification.moved,[255,0,0,255]);assert.equal(verification.sourceTracks,0);assert.equal(verification.rejected,true);assert.ok(verification.comparison.badFraction<=.005);
+ console.log("Motion Assist preview PASS: actual exported ZIP, independent master recomposition, animated pixels, sidecar roundtrip and source mismatch refusal.");
  await page.locator("#motion-start").fill("2");await page.locator("#motion-end").fill("1");await page.locator("#export-motion").click();await page.locator("#motion-status").filter({hasText:"Motion package failed"}).waitFor();assert.equal(await page.locator("#export-motion").isEnabled(),true);
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}

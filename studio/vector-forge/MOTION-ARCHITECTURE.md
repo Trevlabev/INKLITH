@@ -1,6 +1,6 @@
 # Motion architecture decision 001 — 2026-12-09
 
-Status: implemented foundation, acceptance pending.
+Status: foundation passed applicable CI in run 48431176889 and merged into main at 213ca723. Motion Assist preview candidate in development.
 
 Source: INKLITH motion-package v1 and Kappa-Motion release/v0.2.0-asset-tools importer. The existing export uses registered cropped PNGs, artboard-pixel pivots and back-to-front layer indices; those indices are not durable identities across changed artwork. Keep v1 package unchanged. A motion-scene v1 sidecar binds exact artwork.json and manifest.json SHA-256 values. Scene IDs are local to that snapshot, persisted in the sidecar. Refuse changed sources rather than silently relink by name/index. No extension to unified document v2: current readers rebuild known sections and older deployments would lose unknown data. Design a migration/version gate before embedded persistence.
 
@@ -10,4 +10,8 @@ Limits: 256 objects, 1536 tracks, 12000 keys, 600 seconds, 60 fps, 2 MB serializ
 
 Next: implement isolated preview renderer consuming verified registered assets, sidecar file open/save, keyframe inspector and playback. Keep source artwork immutable. Test static frame-zero recomposition, motion rendering, source mismatch, export roundtrip, memory, keyboard and touch. No visible Motion workspace until that slice is usable. No production deployment.
 
-Verification: original UI baseline run 48427628792 success. Phase 8 CI pending.
+Verification: original UI baseline run 48427628792 success. Phase 8 run 48431176889 passed. The merge includes a separate manual production release gate; post-merge CI remains required.
+
+
+## Motion Assist increment A
+Strict original ZIP32 STORE reader validates central/local headers, safe names, CRC and archive bounds; PNG headers checked before decoding. Canvas preview opens complete registered packages only and independently compares the frame-zero recomposition to master (premultiplied max channel error >6 in at most 0.5% of pixels). Decoded layers plus two artboards limited to 32M pixels. Sidecar load/save validates matching source and immutable layer order, registration and asset paths. No SVG execution, remote fetch or source artwork mutation. Browser ImageBitmap required. No timeline UI yet. Existing motion export browser test extended with actual imported ZIP, source mismatch rejection, rendered pixel movement and roundtrip. Tests pending on new branch.

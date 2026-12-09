@@ -43,3 +43,7 @@ Phase 7 full quality workflow passed at d6c880ed (run 48427628792). Added indepe
 
 ## Integration and Motion Assist A — 2026-12-09
 Experience overhaul PR #3 merged into canonical main at 213ca723 after Phase 8 quality success. Explicit manual release gate replaces automatic production mirror. Motion Assist work starts from merged main on feature/motion-assist. First slice: strict archive reader, local PNG decode and bounded renderer, independent recomposition verification and validated sidecar import/export. No visible workspace yet. Fresh regression and physical acceptance outstanding.
+
+
+## Motion Assist B/C/D initial editor — 2026-12-09
+Main integration 48431768864 and increment A 48432068666 passed. New separate experimental editor linked from animation package disclosure; original illustration remains open. Local import, preview, playback, object/property selection, keyframe editor, track markers, independent history and sidecar export implemented. No direct main changes or deployment. Fresh CI and physical devices pending.

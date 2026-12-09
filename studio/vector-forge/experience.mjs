@@ -71,6 +71,10 @@ export const DIRECTOR_INTENT=Object.freeze({
 export function directorInputs({task,canvas=false,reference=false,referenceLoaded=false,portfolio=false,imageNative=false}){
  return {canvas:task!=="create"||canvas,reference:reference&&referenceLoaded,portfolio:portfolio&&!imageNative};
 }
+export const BODY_TOOLS=Object.freeze({
+ camera:[["Orbit","native-mode-orbit"],["Pan","native-mode-pan"],["Front","native-uv-front"],["Back","native-uv-back"],["Left","native-uv-left"],["Right","native-uv-right"],["Zoom out","native-zoom-out"],["Zoom in","native-zoom-in"],["Fit region","native-camera-reset"]],
+ tattoo:[["Move","native-mode-move"],["Resize","native-mode-stretch"],["Rotate","native-mode-rotate"],["Warp","native-mode-warp"]]
+});
 const pref="inklith.experience.preview.v1";
 export function installExperience(doc=document){
  const $=id=>doc.getElementById(id),body=doc.body,legacy=doc.querySelector(".workspaces"),account=doc.querySelector(".account-pop");
@@ -106,7 +110,7 @@ export function installExperience(doc=document){
   if(invoke(id))inspector(false);
  }
  const modes=menu("experience-mode","Illustrate");
- for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,!["illustrate","gallery"].includes(dest.id),dest.id==="director"),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
+ for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,!["illustrate","gallery","body"].includes(dest.id),dest.id==="director"),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
  const tools=menu("experience-tools","Tools");
  for(const g of TOOL_GROUPS){tools.content.append(make("h3","",g.label));for(const [label,id] of g.items){const b=button(label,()=>tool(id),"experience-choice");b.dataset.command=id;tools.content.append(b);}}
  const layers=button("Layers",()=>{if(body.dataset.activePanel==="layers"&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")&&!body.classList.contains("focus"))inspector(false);else route("layers");},"experience-direct");layers.id="experience-layers";bar.append(layers);
@@ -322,6 +326,66 @@ export function installExperience(doc=document){
  const directorObserver=new MutationObserver(syncDirectorLayout);
  directorObserver.observe($("reference"),{attributes:true,attributeFilter:["hidden","src"]});
  for(const id of ["review-open","ai-submit","review-board"])directorObserver.observe($(id),{attributes:true,attributeFilter:["hidden","disabled"]});
+ // Body Studio has a separate camera and tattoo interaction model.
+ const bodyCamera=menu("experience-body-camera","Camera"),bodyTattoo=menu("experience-body-tattoo","Tattoo"),bodyMore=menu("experience-body-more","More");
+ const bodyLayers=button("Layers",()=>{closeMenus();if(body.dataset.activePanel!=="body3d")route("body3d",true);else inspector(true);$("native-layer-stack").scrollIntoView({block:"nearest"});},"experience-direct");bodyLayers.id="experience-body-layers";bar.append(bodyLayers);
+ const bodyCommands=[];
+ function addBodyCommand(host,label,id,after=null){
+  const b=button(label,()=>{if(invoke(id)){closeMenus();after?.();}},"experience-choice");b.dataset.bodyCommand=id;host.append(b);bodyCommands.push({b,id});return b;
+ }
+ for(const [label,id] of BODY_TOOLS.camera)addBodyCommand(bodyCamera.content,label,id);
+ const regionHost=make("div","experience-body-region");bodyCamera.content.prepend(regionHost);
+ const regionNode=$("native-uv-region").closest("label"),regionMarker=doc.createComment("body region origin");regionNode.before(regionMarker);
+ for(const [label,id] of BODY_TOOLS.tattoo)addBodyCommand(bodyTattoo.content,label,id);
+ bodyTattoo.content.append(make("h3","","Add or edit tattoo"));
+ addBodyCommand(bodyTattoo.content,"Add current artwork","native-uv-capture");
+ bodyTattoo.content.append(button("Import tattoo image",()=>{closeMenus();inspector(true);$("native-uv-image").click();}),button("Size & rotation",()=>{closeMenus();inspector(true);bodySize.open=true;bodySize.scrollIntoView({block:"nearest"});}));
+ bodyMore.content.append(button("Photo mockup",()=>route("placement",true,true)),button("3D anatomy",()=>route("body3d",false)));
+ addBodyCommand(bodyMore.content,"Undo tattoo edit","native-undo");addBodyCommand(bodyMore.content,"Redo tattoo edit","native-redo");
+ addBodyCommand(bodyMore.content,"Save placement layout","native-uv-save");addBodyCommand(bodyMore.content,"Export preview PNG","native-uv-view-export");
+ bodyMore.content.append(button("All anatomy settings",()=>{closeMenus();inspector(true,true);}));
+ const photoBack=button("3D anatomy",()=>route("body3d",false),"experience-direct");photoBack.id="experience-photo-back";bar.append(photoBack);
+ const photoControls=button("Placement",()=>{closeMenus();inspector(true,true);},"experience-direct");photoControls.id="experience-photo-controls";bar.append(photoControls);
+ const photoExport=button("Export",()=>invoke("placement-export"),"experience-direct");photoExport.id="experience-photo-export";bar.append(photoExport);
+ const bodyPanel=doc.querySelector('[data-panel="body3d"]'),bodySize=make("details","experience-body-section");bodySize.id="experience-body-size";bodySize.append(make("summary","","Size, rotation & surface"));
+ const bodySizeHost=make("div","experience-body-size-host");bodySize.append(bodySizeHost);
+ const bodyWidth=$("native-uv-width").closest(".grid2"),bodySizeEnd=$("native-warp-panel");
+ bodyWidth.before(bodySize);
+ const sizeNodes=[];for(let el=bodyWidth;el&&el!==bodySizeEnd;el=el.nextElementSibling){const marker=doc.createComment("body size origin");el.before(marker);sizeNodes.push({node:el,marker});}
+ const bodyAppearance=make("details","experience-body-section");bodyAppearance.id="experience-body-appearance";bodyAppearance.append(make("summary","","Anatomical appearance & camera"));
+ const appearanceHost=make("div");bodyAppearance.append(appearanceHost);
+ const appearanceHeading=[...bodyPanel.children].find(el=>el.tagName==="H3"&&el.textContent==="Anatomical appearance"),appearanceEnd=$("native-uv-view-export").closest(".grid2"),appearanceNodes=[];
+ appearanceHeading.before(bodyAppearance);
+ for(let el=appearanceHeading;el&&el!==appearanceEnd;el=el.nextElementSibling){const marker=doc.createComment("body appearance origin");el.before(marker);appearanceNodes.push({node:el,marker});}
+ const summary=make("div","experience-body-summary");summary.id="experience-body-summary";
+ const selectionTitle=make("strong"),selectionSize=make("small"),selectionHint=make("small");summary.append(selectionTitle,selectionSize,selectionHint);$("native-layer-stack").before(summary);
+ const activeMode=make("div","experience-body-mode");activeMode.id="experience-body-mode";activeMode.setAttribute("role","status");
+ const modeName=make("strong"),modeHint=make("small");activeMode.append(modeName,modeHint);$("native-stage").querySelector(".native-stage-model").before(activeMode);
+ function syncBodyLayout(){
+  const enabled=body.classList.contains("experience"),anatomy=enabled&&body.dataset.activePanel==="body3d",photo=enabled&&body.dataset.activePanel==="placement";
+  for(const el of [bodyCamera.d,bodyTattoo.d,bodyMore.d,bodyLayers])el.hidden=!anatomy;
+  for(const el of [photoBack,photoControls,photoExport])el.hidden=!photo;
+  if(anatomy||photo){tools.d.hidden=layers.hidden=edit.d.hidden=true;view.d.hidden=true;}else view.d.hidden=false;
+  for(const el of [bodySize,bodyAppearance,summary,activeMode])el.hidden=!anatomy;
+  for(const [records,host] of [[sizeNodes,bodySizeHost],[appearanceNodes,appearanceHost]])for(const {node,marker} of records){if(anatomy){if(node.parentNode!==host)host.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
+  if(anatomy){if(regionNode.parentNode!==regionHost)regionHost.append(regionNode);}else if(regionMarker.nextSibling!==regionNode)regionMarker.after(regionNode);
+  if(!anatomy){bodySize.open=false;bodyAppearance.open=false;return;}
+  const selected=$("native-uv-list").value,locked=$("native-layer-lock").checked;
+  selectionTitle.textContent=selected?$("native-layer-name").value||"Selected tattoo":"No tattoo selected";
+  selectionSize.textContent=selected?$("native-uv-width").value+" × "+$("native-uv-art-height").value+" in · approximate projected size":"Add current artwork or import an image to begin.";
+  selectionHint.textContent=selected?(locked?"Locked — placement changes disabled":$("native-uv-visible").checked?"Visible on anatomy":"Hidden on anatomy"):"";
+  const mode=[...BODY_TOOLS.camera,...BODY_TOOLS.tattoo].find(([,id])=>id.startsWith("native-mode-")&&$(id).getAttribute("aria-pressed")==="true");
+  const cameraMode=mode&&BODY_TOOLS.camera.some(([,id])=>id===mode[1]);
+  modeName.textContent=mode?(cameraMode?"Camera · ":"Tattoo · ")+mode[0]:"Body Studio";
+  modeHint.textContent=$("native-gesture-hint").textContent;
+  for(const {b,id} of bodyCommands){const src=$(id);b.disabled=!src||src.disabled;if(id.startsWith("native-mode-"))b.setAttribute("aria-pressed",src.getAttribute("aria-pressed")==="true"?"true":"false");}
+  bodyCamera.s.textContent=cameraMode?"Camera · "+mode[0]:"Camera";
+  bodyTattoo.s.textContent=!cameraMode&&mode?"Tattoo · "+mode[0]:"Tattoo";
+ }
+ const bodyObserver=new MutationObserver(syncBodyLayout);
+ for(const {id} of bodyCommands)bodyObserver.observe($(id),{attributes:true,attributeFilter:["disabled","aria-pressed"]});
+ for(const id of ["native-layer-stack","native-uv-list","native-gesture-hint","native-uv-region-info"])bodyObserver.observe($(id),{childList:true,subtree:true,characterData:true});
+ for(const id of ["native-uv-width","native-uv-art-height","native-layer-name","native-layer-lock","native-uv-visible"])for(const event of ["input","change"])$(id).addEventListener(event,syncBodyLayout);
  const leftHand=button("Move paint controls to right",()=>{const right=!body.classList.contains("experience-rail-right");body.classList.toggle("experience-rail-right",right);leftHand.textContent=right?"Move paint controls to left":"Move paint controls to right";try{localStorage.setItem("inklith.experience.railSide",right?"right":"left");}catch{}});
  view.content.append(leftHand);
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
@@ -342,7 +406,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   if(rail.hidden){ink.d.open=false;library.d.open=false;}
   layers.setAttribute("aria-expanded",String(body.dataset.activePanel==="layers"&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")&&!body.classList.contains("focus")));
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -350,7 +414,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls");}
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target))closeMenus();});

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs} from "../experience.mjs";
+import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs,BODY_TOOLS} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -39,4 +39,12 @@ test("Director input summary describes enabled artwork and image reference contr
  assert.deepEqual(directorInputs({task:"edit",reference:true,referenceLoaded:true,portfolio:true}),{canvas:true,reference:true,portfolio:true});
  assert.deepEqual(directorInputs({task:"create",reference:true,referenceLoaded:false,portfolio:true,imageNative:true}),{canvas:false,reference:false,portfolio:false});
  assert.equal(directorInputs({task:"create",canvas:true}).canvas,true);
+});
+
+test("Body Studio camera and tattoo commands remain separate",()=>{
+ const camera=BODY_TOOLS.camera.map(([,id])=>id),tattoo=BODY_TOOLS.tattoo.map(([,id])=>id);
+ assert.ok(camera.includes("native-mode-orbit")&&camera.includes("native-mode-pan"));
+ assert.ok(tattoo.includes("native-mode-move")&&tattoo.includes("native-mode-warp"));
+ assert.ok(!camera.some(id=>tattoo.includes(id)));
+ for(const id of [...camera,...tattoo])assert.ok(html.includes('id="'+id+'"'),id);
 });

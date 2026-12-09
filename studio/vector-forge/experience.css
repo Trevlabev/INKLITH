@@ -173,3 +173,9 @@ body.experience .experience-current-project button{flex:1 1 auto}
 body.experience #project-stage .project-stage-actions button{flex:1 1 auto}
 }
 @media print{.experience-shortcut-host,.experience-layer-actions,.experience-current-project,.experience-gallery-imports{display:none!important}}
+
+/* Phase 4: experience input ownership remains local to the artwork viewport. */
+@media screen{
+body.experience #viewport,body.experience #stage{touch-action:none;overscroll-behavior:contain}
+body.experience #experience-view .experience-pop select{font-size:16px}
+}

@@ -230,6 +230,20 @@ export function installExperience(doc=document){
   quickHost.hidden=!enabled||!artwork;shortcutEntry.hidden=!enabled||!artwork;if(quickHost.hidden)shortcut.d.open=false;
   shortcutIDs.forEach((id,i)=>{const a=QUICK_ACTIONS.find(a=>a.id===id),b=shortcutButtons[i];b.textContent=a.label;b.disabled=a.kind==="selection"&&!selectedID||a.kind==="command"&&!!$(a.target)?.disabled;shortcutSelects[i].value=id;});
  }
+ // Touch preferences are UI-only, not document properties.
+ const fingerLabel=make("label","","Finger input"),fingerInput=make("select");fingerInput.setAttribute("aria-label","Finger input");
+ for(const [id,label] of [["edit","Draw or edit"],["navigate","Navigate only (Pencil-first)"]]){const o=make("option","",label);o.value=id;fingerInput.append(o);}
+ const gestureLabel=make("label","","QuickMenu gesture"),gestureInput=make("select");gestureInput.setAttribute("aria-label","QuickMenu gesture");
+ for(const [id,label] of [["off","Off"],["hold","Three-finger hold"]]){const o=make("option","",label);o.value=id;gestureInput.append(o);}
+ function setTouchPreferences(){
+  body.dataset.experienceFingerInput=fingerInput.value==="navigate"?"navigate":"edit";
+  body.dataset.experienceQuickGesture=gestureInput.value==="hold"?"hold":"off";
+ }
+ try{fingerInput.value=localStorage.getItem("inklith.experience.fingerInput")==="navigate"?"navigate":"edit";gestureInput.value=localStorage.getItem("inklith.experience.quickGesture")==="hold"?"hold":"off";}catch{}
+ setTouchPreferences();
+ for(const el of [fingerInput,gestureInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);}catch{}});
+ fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);view.content.append(make("h3","","Touch & Pencil"),fingerLabel,gestureLabel,make("p","hint","Two-finger tap: undo. Three-finger tap: redo. Two fingers move, zoom and rotate the canvas. Hold three fingers to open QuickMenu when enabled."));
+ doc.addEventListener("inklith-experience-quick",()=>{if(!quickHost.hidden){closeMenus();shortcut.d.open=true;shortcut.s.focus();}});
  const leftHand=button("Move paint controls to right",()=>{const right=!body.classList.contains("experience-rail-right");body.classList.toggle("experience-rail-right",right);leftHand.textContent=right?"Move paint controls to left":"Move paint controls to right";try{localStorage.setItem("inklith.experience.railSide",right?"right":"left");}catch{}});
  view.content.append(leftHand);
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
@@ -262,7 +276,12 @@ export function installExperience(doc=document){
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target))closeMenus();});
- doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.key.toLowerCase()==="q"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat&&!e.target?.closest?.("input,textarea,select,[contenteditable=true]")&&!quickHost.hidden){e.preventDefault();const wasOpen=shortcut.d.open;closeMenus();shortcut.d.open=!wasOpen;if(!wasOpen)shortcut.s.focus();}});
+ doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
+  const key=e.key.toLowerCase();
+  if(key==="q"){e.preventDefault();const wasOpen=shortcut.d.open;closeMenus();shortcut.d.open=!wasOpen;if(!wasOpen)shortcut.s.focus();return;}
+  const keys={v:"select-mode",d:"draw-mode",b:"brush-mode",e:"erase-mode",t:"move-mode",n:"nodes-mode",h:"pan-mode"};
+  if(Object.hasOwn(keys,key)){e.preventDefault();tool(keys[key]);}else if(key==="f"){e.preventDefault();invoke("fit");}
+ });
  const layerObserver=new MutationObserver(()=>{syncLayerActions();syncShortcuts();});layerObserver.observe($("object-list"),{childList:true,subtree:true});layerObserver.observe($("layer-visibility"),{childList:true,attributes:true,attributeFilter:["disabled"]});
  for(const id of ["undo","redo"])layerObserver.observe($(id),{attributes:true,attributeFilter:["disabled"]});
  const galleryObserver=new MutationObserver(syncGallery);for(const id of ["project-heading","save-state"])galleryObserver.observe($(id),{childList:true,characterData:true,subtree:true});galleryObserver.observe($("library"),{childList:true,subtree:true,attributes:true,attributeFilter:["hidden"]});

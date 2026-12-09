@@ -1,0 +1,29 @@
+import {chromium} from "playwright";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({headless:true});
+try{
+ for(const [width,height] of [[1366,900],[820,1180],[390,844],[320,568],[844,390]]){
+  const context=await browser.newContext({viewport:{width,height},hasTouch:width<=900});
+  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/api/**",r=>r.fulfill({status:200,contentType:"application/json",body:'{}'}));
+  await page.goto("http://127.0.0.1:8765/index.html?experience=1");
+  await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
+  assert.equal(await page.locator(".workspaces").isVisible(),false);
+  assert.equal(await page.locator("#studio-inspector").isVisible(),false);
+  const canvas=await page.locator("#viewport").boundingBox();
+  assert.ok(canvas&&canvas.height>height*.5,width+" canvas height "+canvas?.height);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  const open=async id=>page.locator("#"+id+" summary").click();
+  await open("experience-tools");await page.locator('[data-command="draw-mode"]').click();
+  assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
+  await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
+  await page.keyboard.press("Escape");
+  await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
+  await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
+  await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
+  await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.locator(".account-menu summary").click();await page.locator("#experience-toggle").click();assert.equal(await page.locator("body").evaluate(b=>b.classList.contains("experience")),false);assert.ok(await page.locator(".workspaces").isVisible());
+  assert.deepEqual(errors,[]);console.log("experience shell "+width+"x"+height+" passed");await context.close();
+ }
+}finally{await browser.close();}

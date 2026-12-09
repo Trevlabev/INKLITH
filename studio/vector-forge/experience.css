@@ -1,0 +1,67 @@
+/* Canvas-first candidate. Keep classic layout as a reversible fallback. */
+.experience-bar{display:none}
+@media screen{
+body.experience{--experience-accent:#32b9af}
+body.experience .workspaces{display:none!important}
+body.experience .experience-bar:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--edge);z-index:35;min-width:0;align-items:center}
+.experience-menu{min-width:0;position:relative}
+.experience-menu summary,.experience-direct{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;padding:6px;list-style:none;cursor:pointer;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--ink);font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.experience-menu summary::-webkit-details-marker{display:none}
+.experience-menu[open] summary,.experience-direct:hover,.experience-menu summary:hover{background:var(--raised);border-color:var(--edge)}
+.experience-menu[open] summary{box-shadow:inset 0 -2px var(--experience-accent)}
+.experience-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:45;width:min(300px,calc(100vw - 24px));max-height:65dvh;overflow-y:auto;overscroll-behavior:contain;padding:10px;display:grid;gap:5px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 35px var(--shadow)}
+.experience-menu:not([open]) .experience-pop{display:none}
+#experience-view .experience-pop,#experience-edit .experience-pop{left:auto;right:0}
+.experience-pop h3{margin:8px 4px 3px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.experience-pop button{justify-content:flex-start;min-height:44px;text-align:left;font-size:13px;background:transparent;border-color:transparent}
+.experience-pop button:hover,.experience-pop button[aria-current=page],.experience-pop button[aria-pressed=true]{background:var(--raised);border-color:var(--edge);color:var(--ink)}
+.experience-pop button[aria-current=page],.experience-pop button[aria-pressed=true]{box-shadow:inset 3px 0 var(--experience-accent)}
+.experience-field{margin:4px 0;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.experience-field input[type=range]{width:65%;min-height:44px}
+.experience-quick{padding:6px;border-bottom:1px solid var(--edge)}
+body.experience .top{padding:4px 10px;gap:10px}
+body.experience .ik-panel-heading img,body.experience .ik-panel-index{display:none}
+body.experience .inspector section{padding:12px}
+body.experience:not(.experience-view-controls) .workspace-quick-actions{display:none!important}
+body.experience:not(.experience-view-controls) .canvasfoot{display:none!important}
+body.experience:not(.experience-view-controls) .canvasbar{display:none!important}
+body.experience .tool-rail{display:none!important}
+body.experience[data-active-workspace]:not(.task-workspace):not(.anatomy-workspace) .workspace{grid-template-columns:minmax(0,1fr)}
+body.experience:not(.task-workspace):not(.anatomy-workspace) .workspace .viewport,
+body.experience:not(.task-workspace):not(.anatomy-workspace) .workspace .review-board,
+body.experience:not(.task-workspace):not(.anatomy-workspace) .workspace .canvasbar,
+body.experience:not(.task-workspace):not(.anatomy-workspace) .workspace .transform-bar,
+body.experience:not(.task-workspace):not(.anatomy-workspace) .workspace .canvasfoot{grid-column:1!important}
+body.experience.inspector-collapsed main{grid-template-columns:minmax(0,1fr)}
+body.experience.inspector-collapsed .inspector{display:none!important}
+}
+@media screen and (max-width:900px){
+body.experience .experience-bar{grid-row:4;padding:3px 4px;border-top:1px solid var(--edge);border-bottom:0}
+body.experience .experience-menu{position:static}
+body.experience .experience-pop{position:fixed;inset:auto 8px calc(env(safe-area-inset-bottom) + 58px) 8px!important;width:auto;max-height:min(68dvh,560px)}
+body.experience footer .mobile-dock{display:none!important}
+body.experience footer #status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:1.5em}
+body.experience footer{padding:2px 8px}
+body.experience .top .project-heading{display:none}
+body.experience .top .vf-brand{flex:0 1 auto;min-width:0}
+body.experience .top .header-actions{flex:1 1 auto;justify-content:flex-end;gap:2px;flex-wrap:nowrap}
+body.experience .header-actions #save{display:none}
+body.experience .header-actions button,body.experience .account-menu summary{min-height:44px}
+body.experience .header-actions #quick-export{padding:5px}
+body.experience .header-actions #quick-export svg{display:none}
+body.experience .top .ik-wordmark{max-width:83px}
+body.experience .inspector .tabs{flex-wrap:wrap;overflow-x:hidden}
+body.experience .inspector .tabs button{min-height:44px;flex:1 1 auto}
+body.experience .inspector-heading{padding:2px 8px}
+body.experience .viewport{padding:4px}
+body.experience .experience-menu summary,body.experience .experience-direct{font-size:11px;min-height:44px;padding:3px}
+body.experience #experience-mode summary{white-space:normal;line-height:1.15}
+}
+@media screen and (max-width:360px){
+body.experience .top .vf-brand{flex:0 1 auto}
+body.experience .top .header-actions{flex:1 1 auto}
+body.experience .top .ik-wordmark{max-width:66px}
+body.experience .top .ik-header-mark{display:none}
+body.experience .header-actions #undo,body.experience .header-actions #redo{width:44px}
+}
+@media print{.experience-bar{display:none!important}}

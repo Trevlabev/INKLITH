@@ -15,3 +15,7 @@ Production remains hosted by the original GreenKappa Labs repository and existin
 
 ## Rollback
 No production changes have been made. The last verified code candidate before this configuration-only safety pass is 3e6efe4fec1f47835102d8e5f50e9e1c36399022. Revert the staging commit if necessary, not production resources. Never place a production Worker name back into the default canonical config.
+
+
+## Canonical integration versus production release — 2026-12-09
+The independent quality workflow includes a one-way mirror into the original GreenKappa Labs production source branch. Ordinary main pushes and PR merges run quality only. Synchronization requires a separate manual workflow dispatch on main with `release_production: true`, after explicit release authorization and full quality success. The destination workflow and live revision still require independent verification. Do not dispatch this option merely to test a candidate. This gate supersedes any earlier automatic mirror-on-main behavior; existing destination credentials, protected config and mirror checks remain unchanged.

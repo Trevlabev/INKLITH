@@ -13,6 +13,10 @@ on:
       - 'scripts/test_production_mirror.py'
   workflow_dispatch:
     inputs:
+      release_production:
+        description: Explicitly authorize synchronization to the existing production Worker source branch
+        type: boolean
+        default: false
       webkit:
         description: Run experimental WebKit diagnostics
         type: boolean
@@ -111,6 +115,12 @@ jobs:
           /tmp/inklith-psd-qa/bin/python build/verify-psd-independent.py /tmp/inklith-psd-interchange
           node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
           node tests/mobile-workflows.smoke.mjs
+          # Run every experience suite even if a sibling suite fails; retain a failing exit status.
+          experience_failure=0
+          for suite in experience-director experience experience-touch experience-body experience-production; do
+            node "tests/${suite}.smoke.mjs" || experience_failure=1
+          done
+          test "$experience_failure" -eq 0
           node tests/hybrid-browser.smoke.mjs
           node tests/body-touch.smoke.mjs
           node tests/psd-batch.smoke.mjs
@@ -228,7 +238,7 @@ jobs:
 
   production-mirror:
     needs: quality
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_production == true
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

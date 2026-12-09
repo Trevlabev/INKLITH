@@ -111,9 +111,12 @@ jobs:
           /tmp/inklith-psd-qa/bin/python build/verify-psd-independent.py /tmp/inklith-psd-interchange
           node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
           node tests/mobile-workflows.smoke.mjs
-          node tests/experience-director.smoke.mjs
-          node tests/experience.smoke.mjs
-          node tests/experience-touch.smoke.mjs
+          # Run every experience suite even if a sibling suite fails; retain a failing exit status.
+          experience_failure=0
+          for suite in experience-director experience experience-touch; do
+            node "tests/${suite}.smoke.mjs" || experience_failure=1
+          done
+          test "$experience_failure" -eq 0
           node tests/hybrid-browser.smoke.mjs
           node tests/body-touch.smoke.mjs
           node tests/psd-batch.smoke.mjs

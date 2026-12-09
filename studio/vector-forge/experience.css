@@ -216,3 +216,15 @@ body.experience[data-active-panel=ai] #review-board .review-actions>span{display
 body.experience[data-active-panel=ai] #review-board .review-actions button{flex:1 1 auto}
 body.experience .experience-director-brief,body.experience .experience-director-reference,body.experience .experience-director-artistic,body.experience .experience-director-workflow{padding:9px;margin:6px 0}
 }
+
+/* Floating artwork panels have a definite height and an internal scrolling region. */
+@media screen and (min-width:601px){
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace):not(.inspector-collapsed):not(.focus) main{position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace) .inspector{
+ grid-area:1/1/2/2;inset:8px 8px 8px auto;height:auto;max-height:none;min-height:0;
+ display:flex;flex-direction:column;
+}
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace) .inspector .panel-scroll{
+ flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;
+}
+}

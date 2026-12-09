@@ -182,7 +182,7 @@ export function installExperience(doc=document){
  const layerCommands=[["Visibility","layer-visibility"],["Duplicate","duplicate"],["Forward","front"],["Backward","back"],["Transform","move-mode"],["Delete","remove"]];
  const commandButtons=layerCommands.map(([label,id])=>{const b=button(label,()=>{if(!selectedID)return;if(id==="remove"&&!window.confirm("Delete the selected component? Undo can restore it."))return;if(id==="move-mode")tool(id);else invoke(id);});b.dataset.layerCommand=id;layerButtons.append(b);return {b,id};});
  selectedActions.append(layerName,renameRow,layerButtons);
- $("object-list").after(selectedActions);
+ $("object-list").before(selectedActions);
  let selectedID="";
  function syncLayerActions(){
   const selectedRow=$("object-list")?.querySelector('.object-row[aria-pressed="true"]'),id=selectedRow?.dataset.objectId||"";

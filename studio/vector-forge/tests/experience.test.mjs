@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination} from "../experience.mjs";
+import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -14,4 +14,14 @@ test("experience shell reaches all existing routes and illustration commands",()
 test("candidate is packaged, explicit and reversible",()=>{
  const prepare=readFileSync(new URL("../worker/prepare.mjs",import.meta.url),"utf8");
  for(const f of ["experience.mjs","experience.css"]){assert.ok(html.includes(f));assert.ok(prepare.includes('"'+f+'"'));}
+});
+
+test("HSV ink conversion is lossless at RGB8 and handles hue wrap",()=>{
+ for(const c of ["#000000","#ffffff","#ff0000","#00ff00","#0000ff","#32b9af","#8756c9","#f26c48","#16151d","#7f7f7f"])assert.equal(hsvToHex(...hexToHSV(c)),c);
+ for(let r=0;r<=255;r+=17)for(let g=0;g<=255;g+=17)for(let b=0;b<=255;b+=17){const c="#"+[r,g,b].map(x=>x.toString(16).padStart(2,"0")).join("");assert.equal(hsvToHex(...hexToHSV(c)),c);}
+ assert.equal(hsvToHex(360,1,1),"#ff0000");assert.equal(hsvToHex(-120,1,1),"#0000ff");assert.throws(()=>hexToHSV("invalid"));
+});
+test("quick rail only exposes real supported editing inputs",()=>{
+ for(const ids of Object.values(PAINT_FIELDS))for(const id of ids.filter(Boolean))assert.ok(html.includes('id="'+id+'"'),id);
+ assert.equal(PAINT_FIELDS.draw[1],null);assert.equal(PAINT_FIELDS["raster-erase"][2],null);
 });

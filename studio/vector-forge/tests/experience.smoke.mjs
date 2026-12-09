@@ -18,6 +18,17 @@ try{
   assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
   await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
   await page.keyboard.press("Escape");
+  const rail=page.locator("#experience-paint-rail");assert.ok(await rail.isVisible());
+  await rail.locator('input[aria-label="Quick size"]').fill("28");assert.equal(await page.locator("#pen-width").inputValue(),"28");
+  await open("experience-ink");await page.locator('[aria-label="Ink #32b9af"]').click();assert.equal(await page.locator("#pen-color").inputValue(),"#32b9af");
+  await page.keyboard.press("Escape");
+  await open("experience-tools");await page.locator('[data-command="brush-mode"]').click();
+  assert.ok(await rail.locator('input[aria-label="Quick opacity"]').isVisible());
+  await rail.locator('input[aria-label="Quick opacity"]').fill("62");assert.equal(await page.locator("#brush-opacity").inputValue(),"62");
+  await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
+  await page.keyboard.press("Escape");await page.locator('[data-panel="brush"] #asset-pen-tip').waitFor({state:"attached"});
+  await open("experience-tools");await page.locator('[data-command="select-mode"]').click();
+  assert.equal(await rail.isVisible(),false);
   await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
   await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");

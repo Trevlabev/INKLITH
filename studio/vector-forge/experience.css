@@ -65,3 +65,62 @@ body.experience .top .ik-header-mark{display:none}
 body.experience .header-actions #undo,body.experience .header-actions #redo{width:44px}
 }
 @media print{.experience-bar{display:none!important}}
+
+/* Phase 2: on-canvas paint rail and floating illustration inspector. */
+.experience-paint-rail{display:none}
+@media screen{
+body.experience .workspace{position:relative}
+body.experience .experience-paint-rail:not([hidden]){
+ display:flex;flex-direction:column;gap:4px;align-items:center;
+ position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:8;
+ width:56px;max-height:calc(100% - 12px);padding:6px 3px;
+ background:var(--panel);border:1px solid var(--edge);border-radius:12px;box-shadow:0 6px 18px var(--shadow)
+}
+body.experience.experience-rail-right .experience-paint-rail{left:auto;right:8px}
+body.experience .experience-rail-field{display:flex;flex-direction:column;align-items:center;margin:0;gap:2px;font-size:10px;line-height:1.2}
+body.experience .experience-rail-field input{writing-mode:vertical-lr;direction:rtl;width:44px;height:clamp(60px,13dvh,112px);min-height:44px;accent-color:var(--experience-accent)}
+body.experience .experience-rail-field output{font-size:10px;font-variant-numeric:tabular-nums;color:var(--ink)}
+body.experience .experience-paint-rail .experience-menu{width:100%;position:static}
+body.experience .experience-paint-rail summary{min-height:44px;white-space:normal;font-size:10px;line-height:1.1;flex-direction:column;gap:3px;padding:2px}
+body.experience .experience-ink-swatch{width:24px;height:24px;border:1px solid var(--muted);border-radius:50%;display:block}
+body.experience .experience-paint-rail .experience-pop{position:absolute;top:0;left:calc(100% + 8px);width:min(280px,calc(100vw - 90px));max-height:min(65dvh,420px);overflow-y:auto}
+body.experience.experience-rail-right .experience-paint-rail .experience-pop{left:auto;right:calc(100% + 8px)}
+body.experience .experience-sv{height:132px;position:relative;touch-action:none;border-radius:8px;border:1px solid var(--edge);background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,var(--ink-hue,#f00));cursor:crosshair}
+body.experience .experience-sv-dot{position:absolute;width:16px;height:16px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 1px #000;border-radius:50%;pointer-events:none}
+body.experience .experience-hue{background:linear-gradient(to right,red,yellow,lime,cyan,blue,magenta,red);border-radius:8px;accent-color:var(--ink)}
+body.experience .experience-color-preview{display:flex;gap:12px;align-items:center}
+body.experience .experience-hex{font-size:13px;font-variant-numeric:tabular-nums}
+body.experience .experience-swatches{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:4px}
+body.experience .experience-swatches button{height:44px;border:1px solid var(--edge);border-radius:8px;padding:0}
+body.experience .experience-brush-host label{margin:6px 0}
+body.experience .experience-brush-host canvas{width:100%;height:auto;display:block}
+body.experience .experience-layer-batch{border:1px solid var(--edge);border-radius:8px;margin:12px 0;padding:8px}
+body.experience .experience-layer-batch summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+body.experience .experience-layer-batch h3{display:none}
+body.experience [data-panel=layers] #object-list{gap:3px}
+body.experience [data-panel=layers] .object-row{min-height:44px;padding:8px 10px;border-radius:8px}
+body.experience [data-panel=layers] .object-swatch{width:24px;height:24px;border-radius:4px}
+body.experience #experience-layers[aria-expanded=true]{background:var(--raised);box-shadow:inset 0 -2px var(--experience-accent)}
+body.experience .workspace:has(.experience-paint-rail:not([hidden])) .viewport{padding-left:66px}
+body.experience.experience-rail-right .workspace:has(.experience-paint-rail:not([hidden])) .viewport{padding-left:4px;padding-right:66px}
+}
+@media screen and (min-width:601px){
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace) main{position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace) .inspector{
+ position:absolute;z-index:12;inset:8px 8px auto auto;width:min(340px,calc(100% - 80px));height:auto;max-height:calc(100% - 16px);
+ border:1px solid var(--edge);border-radius:12px;box-shadow:0 10px 30px var(--shadow);overflow:hidden
+}
+body.experience:is([data-active-workspace=studio],[data-active-workspace=color],[data-active-workspace=materials]):not(.task-workspace) .inspector .panel-scroll{min-height:0;overflow:auto}
+}
+@media screen and (max-width:900px){
+body.experience .experience-paint-rail .experience-pop{position:fixed;inset:auto 8px calc(env(safe-area-inset-bottom) + 58px) 8px!important;width:auto;max-height:min(70dvh,440px)}
+}
+@media screen and (max-height:520px){
+body.experience .experience-paint-rail:not([hidden]){flex-direction:row;left:50%;top:auto;bottom:4px;transform:translateX(-50%);width:auto;max-width:calc(100% - 8px)}
+body.experience.experience-rail-right .experience-paint-rail{left:50%;right:auto}
+body.experience .experience-rail-field{flex-direction:row;gap:3px}
+body.experience .experience-rail-field input{writing-mode:horizontal-tb;direction:ltr;width:clamp(44px,12vw,100px);height:44px}
+body.experience .experience-paint-rail .experience-menu{width:48px}
+body.experience .workspace:has(.experience-paint-rail:not([hidden])) .viewport{padding:4px 4px 60px!important}
+}
+@media print{.experience-paint-rail{display:none!important}}

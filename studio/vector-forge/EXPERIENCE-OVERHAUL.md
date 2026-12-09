@@ -13,3 +13,6 @@ Keep KappaMotion independent (Trevlabev/Kappa-Motion). Start from existing motio
 
 ## Rollback
 Switch to classic in Settings or use `?experience=0`. Branch can be abandoned without affecting main. No deployment authorized.
+
+## Phase 2 — paint rail, ink and floating panels (2026-12-09)
+Phase 1 CI passed: https://github.com/Trevlabev/INKLITH/actions/runs/48415209816 (WebKit and optional research skipped). The candidate now adds persistent direct size/opacity controls for supported vector and raster modes, HSV ink picker with native color input and swatches, left/right rail preference, live brush tip/grain/sample popover using original controls, and compact floating artwork inspector on desktop/tablet. Layer batch tools fold behind one disclosure; the classic fallback restores original DOM placement. Phone uses existing split/full controls and landscape rail adapts horizontally. No opacity is fabricated for contour drawing; erasers omit ink. Tests include RGB8 color round trips, source bindings, brush library restoration and representative browser flows. Phase 2 CI and physical device checks remain outstanding. No gesture, schema, generation or deployment changes.

@@ -20,7 +20,7 @@ try{
   await page.keyboard.press("Escape");
   const rail=page.locator("#experience-paint-rail");assert.ok(await rail.isVisible());
   await rail.locator('input[aria-label="Quick size"]').fill("28");assert.equal(await page.locator("#pen-width").inputValue(),"28");
-  await open("experience-ink");await page.locator('[aria-label="Ink #32b9af"]').click();assert.equal(await page.locator("#pen-color").inputValue(),"#32b9af");
+  await open("experience-ink");const colorBox=await page.locator("#experience-ink .experience-pop").boundingBox();assert.ok(colorBox&&colorBox.x>=0&&colorBox.x+colorBox.width<=width+1&&colorBox.y>=0&&colorBox.y+colorBox.height<=height+1,"ink popup must stay within viewport");await page.locator('[aria-label="Ink #32b9af"]').click();assert.equal(await page.locator("#pen-color").inputValue(),"#32b9af");
   await page.keyboard.press("Escape");
   await open("experience-tools");await page.locator('[data-command="brush-mode"]').click();
   assert.ok(await rail.locator('input[aria-label="Quick opacity"]').isVisible());

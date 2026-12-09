@@ -224,10 +224,10 @@ export function installExperience(doc=document){
  }
  config.append(button("Restore defaults",()=>{shortcutIDs=normalizeQuickActions(null);saveShortcuts();}));
  shortcut.content.append(make("h3","","QuickMenu"),shortcutGrid,config);
- tools.content.prepend(button("QuickMenu shortcuts",()=>{closeMenus();shortcut.d.open=true;}));
+ const shortcutEntry=button("QuickMenu shortcuts",()=>{closeMenus();if(quickHost.hidden)route("layers",false);shortcut.d.open=true;});tools.content.prepend(shortcutEntry);
  function syncShortcuts(){
   const enabled=body.classList.contains("experience"),artwork=currentDestination(body.dataset.activeWorkspace)==="illustrate"&&!body.classList.contains("task-workspace");
-  quickHost.hidden=!enabled||!artwork;if(quickHost.hidden)shortcut.d.open=false;
+  quickHost.hidden=!enabled||!artwork;shortcutEntry.hidden=!enabled||!artwork;if(quickHost.hidden)shortcut.d.open=false;
   shortcutIDs.forEach((id,i)=>{const a=QUICK_ACTIONS.find(a=>a.id===id),b=shortcutButtons[i];b.textContent=a.label;b.disabled=a.kind==="selection"&&!selectedID||a.kind==="command"&&!!$(a.target)?.disabled;shortcutSelects[i].value=id;});
  }
  const leftHand=button("Move paint controls to right",()=>{const right=!body.classList.contains("experience-rail-right");body.classList.toggle("experience-rail-right",right);leftHand.textContent=right?"Move paint controls to left":"Move paint controls to right";try{localStorage.setItem("inklith.experience.railSide",right?"right":"left");}catch{}});

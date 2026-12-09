@@ -4,6 +4,7 @@ import {CHANNELS,LIMITS,compileMotion,createMotionHistory,createPlaybackClock} f
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 const controls=["scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
 const serialize=()=>JSON.stringify(scene);
@@ -26,10 +27,10 @@ function seek(ms){if(!clock)return;stop();position=clock.seek(Math.max(0,Math.mi
 function newClock(){clock=createPlaybackClock(scene.durationMs,{loop:$("loop").checked});clock.seek(Math.min(position,scene.durationMs),performance.now());}
 function draw(updateInputs=false){
  if(!renderer)return;
- renderer.render(canvas,position);$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
+ try{renderer.render(canvas,position);}catch(e){stop();notice("Preview unavailable: "+e.message,true);return;}$("scrub").value=Math.round(position);$("time").textContent=(position/1000).toFixed(3)+" / "+(scene.durationMs/1000).toFixed(3)+" s";
  for(const el of document.querySelectorAll(".playhead"))el.style.left=(100*position/scene.durationMs)+"%";
- for(const el of document.querySelectorAll("[data-key-ms]"))el.setAttribute("aria-current",String(Number(el.dataset.keyMs)===Math.round(position)));
  if(updateInputs){
+  for(const el of document.querySelectorAll("[data-key-ms]"))el.setAttribute("aria-current",String(Number(el.dataset.keyMs)===Math.round(position)));
   $("key-time").value=Math.round(position);
   const key=currentKey(),frame=compiled.evaluate(position).find(f=>f.id===activeObject);
   if(frame){$("key-value").value=Number(frame.pose[activeChannel].toFixed(6));$("ease").value=key?.ease||"linear";}
@@ -40,16 +41,22 @@ function renderTracks(){
  const host=$("tracks");host.replaceChildren();
  for(const channel of Object.keys(CHANNELS)){
   const row=document.createElement("div"),label=document.createElement("button"),lane=document.createElement("div"),head=document.createElement("div");
-  row.className="track-row";label.className="track-label";label.textContent=labels[channel];label.setAttribute("aria-pressed",String(channel===activeChannel));label.onclick=()=>{activeChannel=channel;$("channel").value=channel;renderTracks();draw(true);};
+  row.className="track-row";label.className="track-label";label.textContent=labels[channel];label.setAttribute("aria-pressed",String(channel===activeChannel));label.onclick=()=>{activeChannel=channel;keyPage=0;$("channel").value=channel;renderTracks();draw(true);};
   lane.className="track-lane";head.className="playhead";lane.append(head);
   const track=scene.tracks.find(t=>t.objectId===activeObject&&t.channel===channel);
-  for(const key of track?.keys||[]){const b=document.createElement("button");b.className="key-marker";b.textContent="◆";b.style.left=(100*key.ms/scene.durationMs)+"%";b.dataset.keyMs=key.ms;b.title=labels[channel]+" at "+key.ms+" ms: "+key.value;b.setAttribute("aria-label",b.title);b.onclick=()=>{activeChannel=channel;$("channel").value=channel;renderTracks();seek(key.ms);};lane.append(b);}
+  const keys=track?.keys||[],stride=Math.max(1,Math.ceil(keys.length/MARKER_LIMIT));
+  for(const key of keys.filter((k,i)=>i%stride===0||i===keys.length-1)){const b=document.createElement("button");b.className="key-marker";b.textContent="◆";b.style.left=(100*key.ms/scene.durationMs)+"%";b.dataset.keyMs=key.ms;b.title=labels[channel]+" at "+key.ms+" ms: "+key.value;b.setAttribute("aria-label",b.title);b.onclick=()=>{activeChannel=channel;keyPage=Math.floor(keys.indexOf(key)/KEY_PAGE_SIZE);$("channel").value=channel;renderTracks();seek(key.ms);};lane.append(b);}
   row.append(label,lane);host.append(row);
  }
- const list=$("key-list");list.replaceChildren();
- for(const key of currentTrack()?.keys||[]){const b=document.createElement("button");b.dataset.keyMs=key.ms;b.textContent=(key.ms/1000).toFixed(3)+" s · "+key.value+" · "+key.ease;b.onclick=()=>seek(key.ms);list.append(b);}
- if(!list.children.length){const p=document.createElement("p");p.className="hint";p.textContent="No keys on this property.";list.append(p);}
+ renderKeyList();
  const [min,max]=CHANNELS[activeChannel];$("key-value").min=min;$("key-value").max=max;
+}
+function renderKeyList(){
+ const list=$("key-list");list.replaceChildren();const keys=currentTrack()?.keys||[],pages=Math.max(1,Math.ceil(keys.length/KEY_PAGE_SIZE));keyPage=Math.max(0,Math.min(pages-1,keyPage));
+ if(pages>1){const nav=document.createElement("div");nav.className="key-pages";const prev=document.createElement("button"),next=document.createElement("button"),label=document.createElement("span");prev.textContent="Previous";next.textContent="Next";label.textContent=(keyPage+1)+" / "+pages;prev.disabled=keyPage===0;next.disabled=keyPage===pages-1;prev.onclick=()=>{keyPage--;renderKeyList();draw(true);};next.onclick=()=>{keyPage++;renderKeyList();draw(true);};nav.append(prev,label,next);list.append(nav);}
+ for(const key of keys.slice(keyPage*KEY_PAGE_SIZE,(keyPage+1)*KEY_PAGE_SIZE)){const b=document.createElement("button");b.dataset.keyMs=key.ms;b.textContent=(key.ms/1000).toFixed(3)+" s · "+key.value+" · "+key.ease;b.onclick=()=>seek(key.ms);list.append(b);}
+ if(!list.children.length){const p=document.createElement("p");p.className="hint";p.textContent="No keys on this property.";list.append(p);}
+ if(keys.length>MARKER_LIMIT){const p=document.createElement("p");p.className="hint";p.textContent="Dense timeline: some diamonds are omitted. All keys remain accessible in the paginated list or by exact time.";list.append(p);}
 }
 function refresh(){
  renderer=session.renderer(scene);compiled=compileMotion(scene);
@@ -60,7 +67,9 @@ function refresh(){
  renderTracks();draw(true);
 }
 function install(next,initial,name){
- stop();const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";$("channel").value="x";position=0;newClock();
+ const probe=document.createElement("canvas");probe.width=probe.height=128;
+ try{next.renderer(initial).render(probe,0);}finally{probe.width=probe.height=1;}
+ stop();const old=session;session=next;history=createMotionHistory(initial);scene=history.snapshot();filename=name;saved=serialize();activeObject="";activeChannel="x";keyPage=0;$("channel").value="x";position=0;newClock();
  $("source-name").textContent=filename;$("empty").hidden=true;canvas.hidden=false;
  refresh();if(old&&old!==next)old.dispose();
 }
@@ -84,8 +93,8 @@ $("set-key").onclick=()=>{const ms=$("key-time").valueAsNumber,value=$("key-valu
 $("delete-key").onclick=()=>{const key=currentKey();if(key)command({type:"delete-key",objectId:activeObject,channel:activeChannel,ms:key.ms});};
 $("undo-motion").onclick=()=>{stop();scene=history.undo();refresh();notice("Motion edit undone.");};
 $("redo-motion").onclick=()=>{stop();scene=history.redo();refresh();notice("Motion edit restored.");};
-$("object").onchange=()=>{stop();activeObject=$("object").value;refresh();};
-$("channel").onchange=()=>{stop();activeChannel=$("channel").value;renderTracks();draw(true);};
+$("object").onchange=()=>{stop();activeObject=$("object").value;keyPage=0;refresh();};
+$("channel").onchange=()=>{stop();activeChannel=$("channel").value;keyPage=0;renderTracks();draw(true);};
 $("scrub").oninput=()=>seek(Number($("scrub").value));
 $("start").onclick=()=>seek(0);$("end").onclick=()=>seek(scene.durationMs);
 $("loop").onchange=()=>{stop();newClock();draw(true);};

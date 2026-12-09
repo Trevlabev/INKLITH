@@ -367,7 +367,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -1781,14 +1781,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const v=points.length===1?{...points[0],d:0,angle:0}:viewPair(points[0],points[1]);
   touchSession.base={...v,zoom:Number($("zoom").value),rotation:viewRotation,left:vp.scrollLeft,top:vp.scrollTop,anchor:viewAnchor(v.x,v.y)};
  }
- function cancelTouchEdit(){
+ function cancelTouchEdit(restoreSelection=true){
   if(!touchSession?.editing)return;
   const prior=touchSession;prior.editing=false;
   cancelRasterStroke();cancelBrush();
   if(sculptDrag)finishSculptDrag({pointerId:sculptDrag.id},true);
   if(draw){draw.path.remove();draw=null;}
   drag=null;transformDrag=null;
-  selected=prior.selected;layerSet=new Set(prior.layers);render();
+  if(restoreSelection){selected=prior.selected;layerSet=new Set(prior.layers);}render();
  }
  function updateTouch(e){
   const p=experienceTouches.get(e.pointerId);if(!p||!touchSession)return;
@@ -1851,7 +1851,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const touchRouteObserver=new MutationObserver(()=>{
   const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput].join("/");
   if(key===experienceRoute)return;experienceRoute=key;
-  if(touchSession){touchSession.editing=false;touchSession.cancelled=true;}
+  if(touchSession){cancelTouchEdit(false);touchSession.cancelled=true;}
   if(!experienceActive()){experienceTouches.clear();ignoredTouches.clear();touchSession=null;experiencePens.clear();}
  });
  touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input"]});

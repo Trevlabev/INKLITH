@@ -13,7 +13,7 @@ try{
   const canvas=await page.locator("#viewport").boundingBox();
   assert.ok(canvas&&canvas.height>height*.5,width+" canvas height "+canvas?.height);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-  const open=async id=>page.locator("#"+id+" summary").click();
+  const open=async id=>page.locator("#"+id+" > summary").click();
   await open("experience-tools");await page.locator('[data-command="draw-mode"]').click();
   assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
   await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex} from "../experience.mjs";
+import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -24,4 +24,11 @@ test("HSV ink conversion is lossless at RGB8 and handles hue wrap",()=>{
 test("quick rail only exposes real supported editing inputs",()=>{
  for(const ids of Object.values(PAINT_FIELDS))for(const id of ids.filter(Boolean))assert.ok(html.includes('id="'+id+'"'),id);
  assert.equal(PAINT_FIELDS.draw[1],null);assert.equal(PAINT_FIELDS["raster-erase"][2],null);
+});
+
+test("QuickMenu accepts only known commands and recovers malformed preferences",()=>{
+ assert.deepEqual(normalizeQuickActions(null),[...DEFAULT_QUICK_ACTIONS]);
+ assert.deepEqual(normalizeQuickActions(["shape","__proto__",null,"undo","fit","save","extra"]),["shape","draw","brush","undo","fit","save"]);
+ assert.equal(new Set(QUICK_ACTIONS.map(a=>a.id)).size,QUICK_ACTIONS.length);
+ for(const a of QUICK_ACTIONS.filter(a=>a.kind!=="panel"))assert.ok(html.includes('id="'+a.target+'"'),a.target);
 });

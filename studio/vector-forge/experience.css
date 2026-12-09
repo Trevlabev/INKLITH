@@ -126,3 +126,50 @@ body.experience .workspace:has(.experience-paint-rail:not([hidden])) .viewport{p
 @media print{.experience-paint-rail{display:none!important}}
 
 @media screen and (max-width:360px){body.experience .experience-paint-rail:not([hidden]){gap:2px;padding:3px}body.experience .experience-rail-field{gap:2px;font-size:9px}body.experience .experience-rail-field output{display:none}body.experience .experience-rail-field input{width:44px}}
+
+/* Phase 3: gallery, selected-layer actions and configurable QuickMenu. */
+.experience-shortcut-host{display:none}
+@media screen{
+body.experience .experience-shortcut-host:not([hidden]){display:block;position:absolute;top:8px;left:8px;z-index:9}
+body.experience .experience-shortcut-host summary{width:56px;min-height:44px;background:var(--panel);border-color:var(--edge);box-shadow:0 4px 10px var(--shadow)}
+body.experience .experience-shortcut-host .experience-pop{width:min(310px,calc(100vw - 24px))}
+body.experience .experience-shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+body.experience .experience-shortcut-grid button{min-height:48px;justify-content:center;text-align:center;background:var(--raised);border:1px solid var(--edge);white-space:normal}
+body.experience .experience-shortcut-config{border-top:1px solid var(--edge);margin-top:8px;padding-top:4px}
+body.experience .experience-shortcut-config summary{width:auto;box-shadow:none;justify-content:flex-start}
+body.experience .experience-shortcut-config label{margin:4px 0}
+body.experience .experience-layer-actions{border:1px solid var(--edge);border-radius:10px;padding:8px;margin:10px 0;background:var(--raised)}
+body.experience .experience-selected-name{display:block;font-size:13px;overflow-wrap:anywhere;margin:2px 0 8px}
+body.experience .experience-rename-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px}
+body.experience .experience-layer-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:6px}
+body.experience .experience-layer-buttons button{min-height:44px;font-size:12px;padding:5px;white-space:normal}
+body.experience .experience-layer-buttons [data-layer-command=remove]{color:var(--warn)}
+body.experience #project-stage{padding:clamp(12px,3vw,32px);background:var(--bg)}
+body.experience #project-stage .task-stage-header{margin-bottom:16px}
+body.experience #project-stage .task-stage-header h1{font-size:clamp(23px,3vw,36px)}
+body.experience #project-stage .task-stage-header>button{display:none}
+body.experience .experience-current-project{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border:1px solid var(--edge);border-radius:14px;padding:12px;background:var(--panel);margin-bottom:16px}
+body.experience .experience-current-info{flex:1 1 180px;min-width:0;display:grid;gap:3px}
+body.experience .experience-current-info strong{font-size:16px;overflow-wrap:anywhere}
+body.experience .experience-current-info small{color:var(--muted);font-size:11px}
+body.experience .experience-current-kicker{font-size:10px;letter-spacing:.09em;color:var(--muted)}
+body.experience .experience-current-project button:first-of-type{background:var(--experience-accent);color:#141417;border-color:var(--experience-accent)}
+body.experience #project-stage .project-stage-actions{margin-bottom:8px}
+body.experience .experience-gallery-imports{border:1px solid var(--edge);border-radius:10px;padding:5px 10px;margin:8px 0}
+body.experience .experience-gallery-imports summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+body.experience .experience-import-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:6px;padding:4px 0 8px}
+body.experience .experience-gallery-count{font-size:12px;color:var(--muted);margin:12px 0 6px}
+body.experience #library.project-library{grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:12px}
+body.experience #library .project-card{padding:6px;border-radius:12px;overflow:hidden}
+body.experience #library .project-thumbnail{aspect-ratio:1;border-radius:8px}
+body.experience #library .project-thumbnail svg{max-height:none}
+body.experience #library .project-card>button:last-child{min-height:44px;padding:6px 12px}
+body.experience[data-active-panel=project].inspector-collapsed .inspector{display:none}
+}
+@media screen and (max-width:900px){
+body.experience .experience-shortcut-host .experience-pop{position:fixed;inset:auto 8px calc(env(safe-area-inset-bottom) + 58px) 8px!important;width:auto;max-height:min(68dvh,560px)}
+body.experience #library.project-library{grid-template-columns:repeat(auto-fill,minmax(min(100%,142px),1fr));gap:8px}
+body.experience .experience-current-project button{flex:1 1 auto}
+body.experience #project-stage .project-stage-actions button{flex:1 1 auto}
+}
+@media print{.experience-shortcut-host,.experience-layer-actions,.experience-current-project,.experience-gallery-imports{display:none!important}}

@@ -75,6 +75,14 @@ export const BODY_TOOLS=Object.freeze({
  camera:[["Orbit","native-mode-orbit"],["Pan","native-mode-pan"],["Front","native-uv-front"],["Back","native-uv-back"],["Left","native-uv-left"],["Right","native-uv-right"],["Zoom out","native-zoom-out"],["Zoom in","native-zoom-in"],["Fit region","native-camera-reset"]],
  tattoo:[["Move","native-mode-move"],["Resize","native-mode-stretch"],["Rotate","native-mode-rotate"],["Warp","native-mode-warp"]]
 });
+export const PRODUCTION_INTENTS=Object.freeze([
+ {id:"share",label:"Share artwork",description:"Flat images or vector artwork for clients and digital use.",formats:["export-png","export-transparent","export-svg"]},
+ {id:"edit",label:"Continue editing",description:"Editable SVG, artwork JSON and layered Photoshop documents.",formats:["export-psd","export-project"]},
+ {id:"tattoo",label:"Prepare a tattoo",description:"Physical size, linework, print PDF and sampled preflight.",formats:[]},
+ {id:"present",label:"Present placement",description:"Anatomical previews or private photo mockups.",formats:[]},
+ {id:"archive",label:"Archive project",description:"Portable artwork, anatomy and settings backup.",formats:["export-complete"]},
+ {id:"animate",label:"Animate elsewhere",description:"Registered components and pivots in a local motion ZIP.",formats:["export-motion"]}
+]);
 const pref="inklith.experience.preview.v1";
 export function installExperience(doc=document){
  const $=id=>doc.getElementById(id),body=doc.body,legacy=doc.querySelector(".workspaces"),account=doc.querySelector(".account-pop");
@@ -92,7 +100,7 @@ export function installExperience(doc=document){
  }
  const phone=()=>matchMedia("(max-width:600px)").matches,compact=()=>matchMedia("(max-width:900px)").matches;
  function inspector(show,full=false){
-  if(phone()){doc.querySelector('#phone-sheet [data-sheet="'+(show?(full?"controls":"split"):"canvas")+'"]')?.click();return;}
+  if(phone()){doc.querySelector('#phone-sheet [data-sheet="'+(show?(full||matchMedia("(max-width:360px), (max-height:520px)").matches?"controls":"split"):"canvas")+'"]')?.click();return;}
   if(compact()){if(body.classList.contains("mobile-controls-closed")===show)$("mobile-controls")?.click();return;}
   if(body.classList.contains("focus"))$("focus-mode")?.click();
   if(body.classList.contains("inspector-collapsed")===show)$("inspector-toggle")?.click();
@@ -296,7 +304,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience");
   for(const el of [brief,refPanel,artistic,workflowBox])el.hidden=!active;
   for(const el of [directorBrief,directorReview,directorArt])el.hidden=!active;
-  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["body3d","placement"].includes(body.dataset.activePanel));
+  tools.d.hidden=layers.hidden=edit.d.hidden=active||(enabled&&["body3d","placement","export","print","preflight"].includes(body.dataset.activePanel));
   if(active){
    if(prompt.parentNode!==brief)brief.insertBefore(prompt,briefCount);
    for(const {node,host} of slots)if(node.parentNode!==host)host.append(node);
@@ -365,7 +373,7 @@ export function installExperience(doc=document){
   const enabled=body.classList.contains("experience"),anatomy=enabled&&body.dataset.activePanel==="body3d",photo=enabled&&body.dataset.activePanel==="placement";
   for(const el of [bodyCamera.d,bodyTattoo.d,bodyMore.d,bodyLayers])el.hidden=!anatomy;
   for(const el of [photoBack,photoControls,photoExport])el.hidden=!photo;
-  if(anatomy||photo){tools.d.hidden=layers.hidden=edit.d.hidden=true;view.d.hidden=true;}else view.d.hidden=false;
+  if(anatomy||photo){tools.d.hidden=layers.hidden=edit.d.hidden=true;view.d.hidden=true;}else view.d.hidden=enabled&&body.dataset.activeWorkspace==="production";
   for(const el of [bodySize,bodyAppearance,summary,activeMode])el.hidden=!anatomy;
   for(const [records,host] of [[sizeNodes,bodySizeHost],[appearanceNodes,appearanceHost]])for(const {node,marker} of records){if(anatomy){if(node.parentNode!==host)host.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
   if(anatomy){if(regionNode.parentNode!==regionHost)regionHost.append(regionNode);}else if(regionMarker.nextSibling!==regionNode)regionMarker.after(regionNode);
@@ -386,6 +394,63 @@ export function installExperience(doc=document){
  for(const {id} of bodyCommands)bodyObserver.observe($(id),{attributes:true,attributeFilter:["disabled","aria-pressed"]});
  for(const id of ["native-layer-stack","native-uv-list","native-gesture-hint","native-uv-region-info"])bodyObserver.observe($(id),{childList:true,subtree:true,characterData:true});
  for(const id of ["native-uv-width","native-uv-art-height","native-layer-name","native-layer-lock","native-uv-visible"])for(const event of ["input","change"])$(id).addEventListener(event,syncBodyLayout);
+ // Production intent hub: keep every original exporter and its validation path.
+ const productionPanel=doc.querySelector('[data-panel="export"]'),productionHeading=productionPanel.querySelector(".ik-panel-heading");
+ const productionHub=make("div","experience-production-hub");productionHub.id="experience-production-hub";productionHub.hidden=true;
+ const productionTitle=make("h3","","What are you making?"),productionName=make("p","hint"),productionGrid=make("div","experience-production-grid");
+ productionHub.append(productionTitle,productionName,productionGrid);productionHeading.after(productionHub);
+ const intentSections=new Map(),intentButtons=new Map(),productionSlots=[];
+ let productionIntent="share";
+ function productionSlot(node,host){if(!node)return;const marker=doc.createComment("production control origin");node.before(marker);productionSlots.push({node,marker,host});}
+ function selectProduction(id){
+  if(!PRODUCTION_INTENTS.some(x=>x.id===id))return;
+  productionIntent=id;
+  for(const [key,section] of intentSections)section.hidden=key!==id;
+  for(const [key,b] of intentButtons)b.setAttribute("aria-pressed",String(key===id));
+ }
+ for(const intent of PRODUCTION_INTENTS){
+  const b=button("",()=>selectProduction(intent.id));b.dataset.productionIntent=intent.id;
+  b.append(make("strong","",intent.label),make("small","",intent.description));productionGrid.append(b);intentButtons.set(intent.id,b);
+  const section=make("div","experience-production-section");section.dataset.productionSection=intent.id;
+  section.append(make("h3","",intent.label),make("p","hint",intent.description));productionHub.append(section);intentSections.set(intent.id,section);
+ }
+ const share=intentSections.get("share"),editing=intentSections.get("edit"),tattoo=intentSections.get("tattoo"),present=intentSections.get("present"),archive=intentSections.get("archive"),animate=intentSections.get("animate");
+ // Shared raster resolution remains one canonical control, used by both PNG and PSD.
+ const resolution=$("resolution").closest("label"),resolutionHost=make("div","experience-production-resolution");productionGrid.after(resolutionHost);productionSlot(resolution,resolutionHost);
+ for(const id of ["export-png","export-transparent","export-svg"])productionSlot($(id),share);
+ share.append(make("p","hint","PNG is a flattened image. SVG retains vector artwork and may contain embedded pixels."));
+ for(const id of ["export-psd","export-project"])productionSlot($(id),editing);
+ // Move the complete PSD controls, including diagnostics and prepared download.
+ const psdFirst=$("psd-layer-mode").closest("label"),motionDetails=$("export-motion").closest("details");
+ for(let el=psdFirst;el&&el!==motionDetails;el=el.nextElementSibling)productionSlot(el,editing);
+ editing.append(button("Export editable SVG",()=>invoke("export-svg")));
+ tattoo.append(button("Size & print PDF",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Linework Studio",()=>route("linework",true,true)),make("p","hint","Print at 100% and verify the calibration bar. Sampled analysis and automatic linework require artist review."));
+ present.append(button("3D anatomy",()=>route("body3d",false)),button("Private photo mockup",()=>route("placement",true,true)),make("p","hint","Open the relevant placement workspace to prepare and export the preview. Photos stay local."));
+ productionSlot($("export-complete"),archive);
+ archive.append(make("p","hint","Contains artwork, anatomy and project settings. Temporary reference photos and external asset files are not embedded."));
+ productionSlot(motionDetails,animate);
+ animate.append(make("p","hint","For external animation workflows, including compatible KappaMotion package import. This is not a timeline, keyframe editor or video export."));
+ const productionShare=make("div","experience-production-share");productionHub.append(productionShare);for(const id of ["share-last","share-hint"])productionSlot($(id),productionShare);
+ const productionBack=button("Export hub",()=>route("export",true,true),"experience-direct");productionBack.id="experience-production-back";bar.append(productionBack);
+ const productionPrint=button("Print",()=>route("print",true,true),"experience-direct");productionPrint.id="experience-production-print";bar.append(productionPrint);
+ const productionCheck=button("Preflight",()=>route("preflight",true,true),"experience-direct");productionCheck.id="experience-production-check";bar.append(productionCheck);
+ const productionCanvas=button("Canvas / controls",()=>{closeMenus();const hidden=phone()?body.dataset.phoneSheet==="canvas":compact()?body.classList.contains("mobile-controls-closed"):body.classList.contains("inspector-collapsed");inspector(hidden,true);},"experience-direct");productionCanvas.id="experience-production-canvas";bar.append(productionCanvas);
+ function syncProductionLayout(){
+  const enabled=body.classList.contains("experience"),active=enabled&&body.dataset.activeWorkspace==="production",exporting=active&&body.dataset.activePanel==="export";
+  productionHub.hidden=!exporting;
+  for(const el of [productionBack,productionPrint,productionCheck,productionCanvas])el.hidden=!active;
+  if(active){tools.d.hidden=layers.hidden=edit.d.hidden=view.d.hidden=true;}
+  for(const {node,marker,host} of productionSlots){if(exporting){if(node.parentNode!==host)host.append(node);}else if(marker.nextSibling!==node)marker.after(node);}
+  if(exporting){
+   productionName.textContent=$("project-heading").textContent+" · "+$("stats").textContent;
+   selectProduction(productionIntent);
+   resolutionHost.hidden=!["share","edit"].includes(productionIntent);
+  }
+  for(const [el,panel] of [[productionBack,"export"],[productionPrint,"print"],[productionCheck,"preflight"]])el.setAttribute("aria-pressed",String(active&&body.dataset.activePanel===panel));
+ }
+ const productionObserver=new MutationObserver(syncProductionLayout);
+ for(const id of ["project-heading","stats"])productionObserver.observe($(id),{childList:true,characterData:true,subtree:true});
+ for(const [id,b] of intentButtons)b.addEventListener("click",()=>{resolutionHost.hidden=!["share","edit"].includes(id);});
  const leftHand=button("Move paint controls to right",()=>{const right=!body.classList.contains("experience-rail-right");body.classList.toggle("experience-rail-right",right);leftHand.textContent=right?"Move paint controls to left":"Move paint controls to right";try{localStorage.setItem("inklith.experience.railSide",right?"right":"left");}catch{}});
  view.content.append(leftHand);
  try{if(localStorage.getItem("inklith.experience.railSide")==="right"){body.classList.add("experience-rail-right");leftHand.textContent="Move paint controls to left";}}catch{}
@@ -406,7 +471,7 @@ export function installExperience(doc=document){
   if(inkSource!==nextInk||lastInk!==$(nextInk)?.value){inkSource=nextInk;lastInk=nextInk?$(nextInk).value:null;if(lastInk)inkHSV=hexToHSV(lastInk);renderInk();}
   if(rail.hidden){ink.d.open=false;library.d.open=false;}
   layers.setAttribute("aria-expanded",String(body.dataset.activePanel==="layers"&&!body.classList.contains("inspector-collapsed")&&!body.classList.contains("mobile-controls-closed")&&!body.classList.contains("focus")));
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
   if(doc.activeElement!==range&&$("zoom"))range.value=$("zoom").value;
  }
  function setEnabled(enabled){
@@ -414,7 +479,7 @@ export function installExperience(doc=document){
   foldBatch(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls");}
-  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();
+  syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target))closeMenus();});

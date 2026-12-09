@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs,BODY_TOOLS} from "../experience.mjs";
+import {DESTINATIONS,TOOL_GROUPS,PANEL_GROUPS,currentDestination,PAINT_FIELDS,hexToHSV,hsvToHex,QUICK_ACTIONS,DEFAULT_QUICK_ACTIONS,normalizeQuickActions,DIRECTOR_INTENT,directorInputs,BODY_TOOLS,PRODUCTION_INTENTS} from "../experience.mjs";
 import {WORKSPACES} from "../workspace-routes.mjs";
 const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
 test("experience shell reaches all existing routes and illustration commands",()=>{
@@ -47,4 +47,13 @@ test("Body Studio camera and tattoo commands remain separate",()=>{
  assert.ok(tattoo.includes("native-mode-move")&&tattoo.includes("native-mode-warp"));
  assert.ok(!camera.some(id=>tattoo.includes(id)));
  for(const id of [...camera,...tattoo])assert.ok(html.includes('id="'+id+'"'),id);
+});
+
+test("Production intent groups expose existing exporters without promising unavailable formats",()=>{
+ assert.deepEqual(PRODUCTION_INTENTS.map(i=>i.id),["share","edit","tattoo","present","archive","animate"]);
+ const ids=PRODUCTION_INTENTS.flatMap(i=>i.formats);
+ assert.equal(new Set(ids).size,ids.length);
+ for(const id of ids)assert.ok(html.includes('id="'+id+'"'),id);
+ assert.ok(ids.includes("export-motion")&&ids.includes("export-complete"));
+ assert.ok(!ids.includes("export-jpeg"));
 });

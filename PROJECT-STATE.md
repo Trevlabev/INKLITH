@@ -78,3 +78,7 @@ User reported ordinary subtitle revision rejected with unknown/noneditable targe
 
 ## Road to 1.0 — M0/M1 candidate (2026-12-10)
 IK-BUG-001 and 687c973 passed canonical quality (48595900586, 48597129386); mirrors skipped. Destination 0.42.17 mirror 727fbe8 passed deploy-and-verify (48593687557); authenticated acceptance outstanding. Concurrent landing and CNAME changes preserved. Private Glyph source and conversion inspected, no private bytes committed. Shared spatial bounds/exact preflight, registered local warp pin candidate and motion anchor query added with synthetic tests. No format migration, dependencies, paid calls or release marker. See ROAD-TO-1.0.md. Fresh full qualification required.
+
+
+## Product website shell — 2026-12-10
+Static marketing site only: product-specific navigation/footer, mobile disclosure menu, local shell CSS and Open Graph URL; original exhibits, arrival scripts and private Lite destination preserved. Static checks passed; Cloudflare/browser verification pending. See WEBSITE.md. No production Lite release or app changes.

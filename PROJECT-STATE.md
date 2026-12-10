@@ -33,3 +33,7 @@ Canonical Lite 0.41.0 source d0b368d1 passed quality and synchronization (484402
 
 ## 0.42.7 — Motion Intelligence preview
 Implemented optional AI Motion Director on main: scoped metadata by default, optional composite JPEG with explicit opt-in, configured existing provider and auth, bounded strict motion proposal, tentative roles, local candidate preview and explicit apply/discard, one-step undo. Existing local motion remains fully usable offline. No paid generation performed during development. Deployment and authenticated real provider test remain separate qualification steps.
+
+
+## 0.42.9 — Cinematic camera
+0.42.8 deployed (48498300521). Added independent camera/framing and translation-only depth simulation, scene v4 persistence, output framing for PNG/video, no new AI calls, no artwork modification. Full release qualification pending; component linkage remains next.

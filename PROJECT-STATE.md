@@ -45,3 +45,7 @@ Implemented optional AI Motion Director on main: scoped metadata by default, opt
 
 ## 0.42.11 — Perform and spring follow
 0.42.10 deployed (48501720358). Added direct positional gesture recording and deterministic spring follower response; existing source registration and unrelated editable tracks retained. Full qualification pending. No paid AI.
+
+
+## 0.42.12 — Motion Studio workspaces and routes
+Focused navigation over existing controls and an editable artist-drawn route draft compiled into paired position tracks. No new format or paid calls; existing camera and relationship engine retained. Prior production gate required, new qualification pending.

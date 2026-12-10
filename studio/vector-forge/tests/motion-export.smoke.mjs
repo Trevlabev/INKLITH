@@ -110,12 +110,31 @@ try{
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#key-list button").count(),1);
  await editor.locator("#redo-motion").click();assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.locator("#start").click();assert.equal(await editor.locator("#scrub").inputValue(),"0");
- await editor.locator("#play").click();let advanced=false;for(let attempt=0;attempt<100;attempt++){if(Number(await editor.locator("#scrub").inputValue())>40){advanced=true;break;}await new Promise(resolve=>setTimeout(resolve,25));}assert.ok(advanced,"Playback must advance within the bounded polling window");await editor.locator("#play").click();
+ // Require actual changing canvas pixels during uninterrupted playback, not merely a moving playhead.
+ const assertLivePlayback=async(label)=>{
+  await editor.locator("#start").click();
+  const canvasPixels=()=>editor.locator("#motion-canvas").evaluate(source=>{const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.drawImage(source,0,0,128,128);return Array.from(g.getImageData(0,0,128,128).data);});
+  const first=await canvasPixels();let advanced=false,changed=0;
+  await editor.locator("#play").click();
+  try{
+   for(let attempt=0;attempt<100;attempt++){
+    const time=Number(await editor.locator("#scrub").inputValue());advanced ||= time>40;
+    const current=await canvasPixels();let count=0;
+    for(let i=0;i<first.length;i+=4)if(Math.max(Math.abs(first[i]-current[i]),Math.abs(first[i+1]-current[i+1]),Math.abs(first[i+2]-current[i+2]),Math.abs(first[i+3]-current[i+3]))>20)count++;
+    changed=Math.max(changed,count);
+    if(advanced&&changed>20)break;
+    await new Promise(resolve=>setTimeout(resolve,25));
+   }
+   assert.ok(advanced,label+": live playhead must advance");assert.ok(changed>20,label+": live canvas must visibly animate, changed pixels="+changed);
+  }finally{if(await editor.locator("#play").textContent()==="Pause")await editor.locator("#play").click();}
+ };
+ await assertLivePlayback("Committed keyframes");
  const saved=editor.waitForEvent("download");await editor.locator("#save-scene").click();const sidecar=await readFile(await (await saved).path());
  assert.equal(JSON.parse(sidecar.toString()).tracks[0].keys.length,2);
  await editor.locator("#scene-file").setInputFiles({name:"fixture.motion.json",mimeType:"application/json",buffer:sidecar});
  await editor.locator("#motion-notice").filter({hasText:"Motion scene restored"}).waitFor();
  assert.equal(await editor.locator("#key-list button").count(),2);
+ await assertLivePlayback("Reopened motion scene");
  await editor.setViewportSize({width:390,height:844});
  assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Phone editor must not overflow horizontally");
  await editor.locator("#clip-duration").selectOption("2000");assert.equal(await editor.locator("#scrub").getAttribute("max"),"2000");

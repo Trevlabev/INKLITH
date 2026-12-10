@@ -67,3 +67,7 @@ Prepared direct-preview autoplay, original/candidate comparison, visual-motion d
 0.42.15 verified deployed (48563056495). Replaced single auto-download capture workflow with local frame-by-frame AVC MP4 when supported, explicit compatibility recorder, animated GIF, actual-file verification and explicit save/share. Full qualification pending; user's exact device and failed file unavailable.
 
 0.42.16 qualification correction: initial browser run 48586806735 failed; production stays at 0.42.15. Local blob CSP correction and independent GIF/video test results committed for requalification. No new paid calls or branches.
+
+
+## 0.42.17 — Production export correction
+0.42.16 deployed. Actual user screenshots identify URL safety rejection and static-source GIF. Scoped Worker CSP correction, production-header browser regression, preserved unapplied preview with explicit apply in Export, key-aware static-source preflight. Full qualification pending.

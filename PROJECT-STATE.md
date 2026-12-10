@@ -53,3 +53,7 @@ Focused navigation over existing controls and an editable artist-drawn route dra
 
 ## 0.42.13 — Behavioral Director
 0.42.12 deployed, provider confirmed. Extended optional AI proposal for additive links/springs, coordinated routes and camera/depth; same validated engine, explicit permissions, whole-candidate review and atomic undo. Full qualification pending; no paid generation.
+
+
+## 0.42.14 — Director playback correction
+Prepared direct-preview autoplay, original/candidate comparison, visual-motion diagnostic, shared selected scope and actual rendered-pixel regression. User's original project not reproduced; no paid AI. Advance main only after 0.42.13 production qualification; full fresh qualification required.

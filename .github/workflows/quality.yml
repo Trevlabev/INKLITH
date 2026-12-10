@@ -83,6 +83,11 @@ jobs:
           test -s worker/public/workspace-routes.mjs
           test -s worker/public/surface-warp.mjs
           test -s worker/public/document-model.mjs
+          test -s worker/public/motion-scene.mjs
+          test -s worker/public/motion-preview.mjs
+          test -s worker/public/motion-assist.html
+          test -s worker/public/motion-assist.css
+          test -s worker/public/motion-assist.mjs
           test -s worker/public/raster-paint.mjs
           test -s worker/public/image-revision-region.mjs
           test -s worker/public/artistic-scene.mjs
@@ -238,7 +243,7 @@ jobs:
 
   production-mirror:
     needs: quality
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.release_production == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Release INKLITH Lite 0.41.0 [release-production]'))
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.release_production == true) || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release INKLITH Lite ') && endsWith(github.event.head_commit.message, ' [release-production]')))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

@@ -1,0 +1,3 @@
+# INKLITH Lite 0.42.0 — Motion Assist preview
+
+Experimental local animation editor, linked from Production → Animate elsewhere → Animation production package. Open the full exported ZIP, select a layer/property, set keyframes, play and scrub, save matching motion JSON. Retain ZIP and sidecar together. No live artwork mutation, video export, automatic direct handoff, or native animation runtime. Main-first sequential release explicitly requested; previous 0.41.0 interface and fallback retained. All existing canonical and production qualification gates required. Physical Safari/iPad acceptance outstanding.

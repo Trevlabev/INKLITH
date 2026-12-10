@@ -19,3 +19,7 @@ Staging Lite v0.40.5 candidate, independent canonical development repository. Ve
 4. Improve semantic reconstruction of authored complex artwork: recover occluded geometry conservatively, establish component roles, protect existing composition and editability. Compare full render and at tattoo scale. See ARTISTIC-STANDARDS.md.
 5. Six branch-only reconstruction commits reconciled; equivalent features present, apply/undo regression strengthened. See BRANCH-RECONCILIATION.md. Review upstream archive license/provenance/checksums before copying any code. Keep paid generation disabled unless explicitly budgeted.
 6. Independent staging configuration and rollback runbook established; provisioning/cutover not authorized or performed. See DEPLOYMENT.md. Flagship renderer/input/native packaging remain separate and unimplemented.
+
+
+## Current baseline update — 2026-12-09
+Canonical Lite 0.41.0 source d0b368d1 passed quality and synchronization (48440283534); destination mirror 17f4dd5c provider-confirmed deployed (48440799326), authenticated browser unverified. Canvas-first default and Classic fallback. Main-first release cadence approved. 0.42.0 Motion Assist candidate reconciles PR #4; local registered ZIP import, scene playback, six property tracks, keyframe editing, undo/redo and matching sidecar save/reopen. Prior preview verified; editor regression fixture fixed, fresh CI required. Existing flagship remains separate. No paid generation or direct deploy.

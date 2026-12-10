@@ -1,3 +1,7 @@
 # INKLITH development contract
 
 Read ACQUISITION-MANIFEST.md and PROJECT-STATE.md, then actual source and latest CI. Preserve separate Lite and flagship product paths and document namespaces; no rewrite or duplicate product implementation. Keep existing production untouched until independently verified cutover. Do not run wrangler deploy from this staging repository. Never commit secrets, private references or private art. Only copy external assets/code with provenance and reviewed licensing. Routine QA uses deterministic fixtures; no paid generation without approval. Preserve accepted compositions, editable source, transparency and schema compatibility. Measure actual rendered results; tests are not proof of artistic merit. Physical Procreate and device acceptance must be explicitly documented. Every meaningful change includes regression tests and a concise durable state update.
+
+
+## Main-first development — 2026-12-09
+User requests direct main development with live-testable increments, superseding routine feature branching. Inspect current main and CI, use expected-parent non-force commits; keep increments small, reversible and independently tested. Use authorized versioned release markers per DEPLOYMENT.md, wait for quality and provider verification before claiming release; do not bypass failed CI. Do not delete historical branches containing unique work. Existing production deployment is the approved target; no infrastructure migration. Physical acceptance remains independent.

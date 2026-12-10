@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -1112,7 +1112,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    for(const el of ordered){
     const rec={id:el.id,label:label(el).slice(0,100),type:el.localName,fill:(el.getAttribute("fill")||"inherited").slice(0,100)};
     const parent=el.parentElement;if(parent?.localName==="g")rec.group={id:parent.id||"",label:(parent.getAttribute("data-vf-label")||"").slice(0,100)};
-    try{const box=el.getBBox(),m=artboardMatrix(svg,el),p=[[box.x,box.y],[box.x+box.width,box.y],[box.x,box.y+box.height],[box.x+box.width,box.y+box.height]].map(([x,y])=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);const b=[Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];if(b.every(Number.isFinite))rec.bounds=b.map(v=>Math.round(v*100)/100);}catch{}
+    try{const b=transformedBounds(el.getBBox(),artboardMatrix(svg,el));rec.bounds=[b.x,b.y,b.width,b.height].map(v=>Math.round(v*100)/100);}catch{}
     registry.regions.push(rec);if(base.effects[el.id])registry.materialEffects[el.id]=base.effects[el.id];
     if(JSON.stringify(registry).length>15980){registry.regions.pop();delete registry.materialEffects[el.id];registry.complete=false;break;}
    }
@@ -1156,13 +1156,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!proposal.operations.length)return null;
   const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
   // Validate targets against the immutable source before constructing a candidate.
-  const removed=new Set();
-  for(const o of proposal.operations){
-   if(!o||typeof o.target!=="string"||typeof o.action!=="string")throw Error("Invalid AI operation.");
-   if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
-   if(o.action!=="add_path"&&(!initial.has(o.target)||removed.has(o.target)))throw Error("Proposal targets an unknown or noneditable region. Select the intended lettering or shape; no changes applied and no automatic paid retry.");
-   if(o.action==="delete")removed.add(o.target);
-  }
+  preflightCreativeTargets(proposal.operations,initial,only);
   if(proposal.operations.some(o=>o.action==="replace_text")){
    for(const o of proposal.operations)if(!Array.isArray(o.colors)||!Array.isArray(o.numbers)||typeof o.text!=="string"||typeof o.label!=="string"||o.action==="delete"&&(o.colors.length||o.numbers.length))throw Error("Invalid text replacement operation.");
    replaceOutlinedText(svg,effects,proposal.operations,only);return {...base,svg:serial(parse(serial(svg))),effects};

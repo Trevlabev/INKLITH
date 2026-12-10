@@ -41,3 +41,31 @@ export function touchGestureAction({peak,travel,elapsed,cancelled=false,quickHol
  if(peak===3&&quickHold&&elapsed>=TOUCH_HOLD_MS&&elapsed<=2500)return "quick";
  return null;
 }
+
+// Shared spatial contract v1: axis-aligned envelopes, not contours.
+export const SPATIAL_CONTRACT_VERSION=1;
+export function transformedBounds(b,m){
+ if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0||!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite))throw Error("Invalid spatial bounds or transform");
+ const p=corners(b).map(q=>apply(m,q)),out=bounds(p);
+ if(![out.x,out.y,out.width,out.height].every(Number.isFinite))throw Error("Nonfinite spatial bounds");
+ return out;
+}
+export function boundsOverlapFraction(a,b){
+ for(const v of [a,b])if(!v||![v.x,v.y,v.width,v.height].every(Number.isFinite)||v.width<0||v.height<0)throw Error("Invalid spatial bounds");
+ const area=Math.min(a.width*a.height,b.width*b.height);
+ if(!Number.isFinite(area))throw Error("Spatial bounds exceed numeric range");
+ if(!area)return 0;
+ const w=Math.max(0,Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)),h=Math.max(0,Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y));
+ const fraction=w*h/area;if(!Number.isFinite(fraction))throw Error("Spatial bounds exceed numeric range");return Math.min(1,fraction);
+}
+// Exact immutable-source targeting; operation-specific validation stays in the executor.
+export function preflightCreativeTargets(operations,sourceIds,only){
+ if(!Array.isArray(operations)||operations.length>160||!(sourceIds instanceof Set))throw Error("Invalid AI operation.");
+ const removed=new Set();
+ for(const o of operations){
+  if(!o||typeof o.target!=="string"||typeof o.action!=="string")throw Error("Invalid AI operation.");
+  if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
+  if(o.action!=="add_path"&&(!sourceIds.has(o.target)||removed.has(o.target)))throw Error("Proposal targets an unknown or noneditable region. Select the intended lettering or shape; no changes applied and no automatic paid retry.");
+  if(o.action==="delete")removed.add(o.target);
+ }
+}

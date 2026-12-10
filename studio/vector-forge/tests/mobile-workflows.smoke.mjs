@@ -60,7 +60,7 @@ try{
    await page.locator('#stage [data-vf-label="SOI face highlight"]').waitFor({state:"attached"});
    await route("studio","layers");await click("#layer-clear-batch");
    const panel=page.locator('[data-panel="layers"] details.inspector-module').filter({has:page.locator("summary",{hasText:"Artistic objects & roles"})});if(!await panel.evaluate(e=>e.open))await panel.locator("summary").click();
-   const art=()=>page.locator("#stage svg").evaluate(svg=>{const clone=svg.cloneNode(true);clone.removeAttribute("data-vf-logical-groups");clone.querySelectorAll(".vf-selected").forEach(e=>{e.classList.remove("vf-selected");if(!e.getAttribute("class"))e.removeAttribute("class");});return clone.outerHTML;});
+   const art=()=>page.locator("#stage svg").evaluate(svg=>{const clone=svg.cloneNode(true);clone.removeAttribute("data-vf-logical-groups");clone.querySelectorAll(".vf-selected,[class=\"\"]").forEach(e=>{e.classList.remove("vf-selected");if(!e.getAttribute("class"))e.removeAttribute("class");});return clone.outerHTML;});
    const registry=()=>page.locator("#stage svg").evaluate(svg=>JSON.parse(svg.getAttribute("data-vf-logical-groups")||'{"version":1,"groups":[]}'));
    const before=await art();
    const sourceIds=await page.locator("#stage rect").evaluateAll(els=>els.map(e=>e.id));assert.equal(sourceIds.length,3);
@@ -68,6 +68,11 @@ try{
    assert.equal(evidence.sourceCount,3);assert.ok(Math.abs(evidence.anchor.bounds.x-10)<1e-5);assert.ok(Math.abs(evidence.anchor.bounds.width-60)<1e-5);assert.equal(evidence.neighbors.length,2);assert.ok(evidence.neighbors.every(n=>n.relativePaintOrder==="above"));
    await page.getByRole("button",{name:"SOI face base",exact:true}).click();await click("#logical-analyze");assert.match(await page.locator("#logical-spatial-status").textContent(),/3 measured, 0 excluded/);assert.equal(await page.locator("#logical-spatial-results > div").count(),2);assert.equal(await art(),before);
    await page.getByRole("button",{name:"SOI hand",exact:true}).click();assert.equal(await page.locator("#logical-spatial-results > div").count(),0);assert.equal(await art(),before);
+   await page.locator("#logical-proposal-threshold").selectOption("0.60");await click("#logical-propose");assert.ok(await page.locator("#logical-proposals fieldset").count()>0);assert.equal(await art(),before);assert.equal((await registry()).groups.length,0);assert.equal(await page.locator("#logical-proposal-apply").isDisabled(),true);
+   await page.locator("#logical-proposals fieldset").first().getByRole("checkbox",{name:"Accept candidate",exact:true}).check();await click("#logical-proposal-apply");assert.equal((await registry()).groups.length,1);assert.equal(await art(),before);
+   await click("#undo");assert.equal((await registry()).groups.length,0);assert.equal(await art(),before);
+   await click("#logical-propose");assert.ok(await page.locator("#logical-proposals fieldset").count()>0);await click("#logical-proposal-discard");assert.equal(await page.locator("#logical-proposals fieldset").count(),0);assert.equal((await registry()).groups.length,0);
+   await click("#layer-clear-batch");
    for(const part of ["SOI face base","SOI face highlight"])await page.getByRole("checkbox",{name:"Include "+part+" in batch",exact:true}).check();
    await page.locator("#logical-name").fill("Face");await page.locator("#logical-kind").selectOption("anatomy");await click("#logical-create");
    let reg=await registry();assert.equal(reg.groups.length,1);const identity=reg.groups[0].id;assert.deepEqual(new Set(reg.groups[0].members),new Set([sourceIds[0],sourceIds[2]]));assert.equal(await art(),before);

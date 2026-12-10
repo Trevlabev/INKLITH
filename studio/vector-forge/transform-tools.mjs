@@ -137,3 +137,44 @@ export function measureSemanticSources(svg,elements,owners=new Map(),materials={
  }
  return {records,excluded};
 }
+
+// SOI-04 v1: conservative complete-link proposals. Scores are heuristic affinities, not probabilities.
+export const SEMANTIC_GROUPING_VERSION=1;
+export function semanticAffinity(a,b){
+ const p=semanticSpatialRelation(a,b);
+ const proximity=Math.max(0,1-p.normalizedGap*5);
+ const order=1/(1+Math.abs(a.paintIndex-b.paintIndex)/5);
+ const color=p.solidColorSimilarity??.5;
+ const score=Math.max(0,Math.min(1,.52*p.envelopeOverlap+.22*proximity+.16*order+.10*color-(p.areaRatio!==null&&p.areaRatio<.015?.12:0)));
+ return {score,evidence:{envelopeOverlap:p.envelopeOverlap,normalizedGap:p.normalizedGap,solidColorSimilarity:p.solidColorSimilarity,paintDistance:Math.abs(a.paintIndex-b.paintIndex),areaRatio:p.areaRatio}};
+}
+export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64}={}){
+ if(!Array.isArray(records)||records.length>512||!Number.isFinite(threshold)||threshold<.55||threshold>.95||!Number.isInteger(maxGroups)||maxGroups<1||maxGroups>64)throw Error("Grouping requires at most 512 measured regions; use a smaller batch.");
+ const source=records.map(spatialRecord).sort((a,b)=>a.paintIndex-b.paintIndex);
+ if(new Set(source.map(r=>r.id)).size!==source.length||new Set(source.map(r=>r.paintIndex)).size!==source.length)throw Error("Duplicate semantic source identity or paint index.");
+ const eligible=source.filter(r=>r.owner===null&&r.bounds.width>0&&r.bounds.height>0);
+ const n=eligible.length,matrix=new Float64Array(n*n),edges=[];
+ for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+  const {score}=semanticAffinity(eligible[i],eligible[j]);matrix[i*n+j]=matrix[j*n+i]=score;
+  if(score>=threshold)edges.push({i,j,score});
+ }
+ edges.sort((a,b)=>b.score-a.score||a.i-b.i||a.j-b.j);
+ const clusters=Array.from({length:n},(_,i)=>[i]),owner=Array.from({length:n},(_,i)=>i);
+ for(const {i,j} of edges){
+  const x=owner[i],y=owner[j];if(x===y)continue;
+  const a=clusters[x],b=clusters[y];
+  if(a.length+b.length>32||!a.every(u=>b.every(v=>matrix[u*n+v]>=threshold)))continue;
+  const keep=Math.min(x,y),drop=Math.max(x,y);
+  clusters[keep]=[...a,...b].sort((u,v)=>u-v);clusters[drop]=[];for(const k of clusters[keep])owner[k]=keep;
+ }
+ const groups=[];
+ for(const indices of clusters.filter(c=>c.length>1)){
+  let min=1,external=0;const set=new Set(indices);
+  for(const i of indices)for(let j=0;j<n;j++)if(i!==j){if(set.has(j))min=Math.min(min,matrix[i*n+j]);else external=Math.max(external,matrix[i*n+j]);}
+  const first=indices[0],members=indices.map(i=>eligible[i].id);
+  groups.push({members,minimumAffinity:min,competingAffinity:external,ambiguous:external>=threshold||min-external<.08,firstPaintIndex:eligible[first].paintIndex});
+ }
+ groups.sort((a,b)=>Number(a.ambiguous)-Number(b.ambiguous)||b.minimumAffinity-a.minimumAffinity||a.firstPaintIndex-b.firstPaintIndex);
+ const proposals=groups.slice(0,maxGroups),included=new Set(proposals.flatMap(g=>g.members));
+ return {version:SEMANTIC_GROUPING_VERSION,method:"complete-link-aabb-affinity",threshold,sourceCount:source.length,eligibleCount:n,protectedCount:source.filter(r=>r.owner!==null).length,degenerateCount:source.filter(r=>r.owner===null&&(r.bounds.width===0||r.bounds.height===0)).length,omittedGroups:groups.length-proposals.length,proposals,unassigned:eligible.filter(r=>!included.has(r.id)).map(r=>r.id)};
+}

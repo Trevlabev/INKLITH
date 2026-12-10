@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -18,7 +18,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
 import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
-import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers} from "./artistic-scene.mjs";
+import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup,reparentLogicalGroup,wrapLogicalGroup,logicalGroupRows,logicalDescendantMembers,applyReviewedLogicalGroups} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
@@ -258,8 +258,61 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function logicalSourceIds(svg){return regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>el.id);}
  function logicalRegistry(svg){return decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR));}
  function writeLogicalRegistry(svg,value){if(value.groups.length)svg.setAttribute(LOGICAL_GROUP_ATTR,encodeLogicalGroups(value));else svg.removeAttribute(LOGICAL_GROUP_ATTR);}
- let logicalProject=null,logicalDisplayKey=null,spatialSnapshot=null;
+ let logicalProject=null,logicalDisplayKey=null,spatialSnapshot=null,groupingSnapshot=null;
+ function clearGrouping(message){
+  groupingSnapshot=null;$("logical-proposals").replaceChildren();$("logical-proposal-apply").disabled=true;$("logical-proposal-discard").disabled=true;$("logical-proposal-status").textContent=message;
+ }
+ function groupingCurrent(){
+  return groupingSnapshot&&groupingSnapshot.project===state.id&&groupingSnapshot.svg===state.svg&&groupingSnapshot.effects===state.effects;
+ }
+ function refreshGrouping(){
+  if(groupingSnapshot&&!groupingCurrent())clearGrouping("Artwork changed. Generate fresh proposals.");
+ }
+ $("logical-propose").onclick=()=>{
+  clearGrouping("Analyzing source regions…");
+  const svg=parse(state.svg),host=node("svg",{width:1,height:1});
+  host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";
+  host.append(svg);document.body.append(host);
+  try{
+   const registry=logicalRegistry(svg),owners=new Map(registry.groups.flatMap(g=>g.members.map(id=>[id,g.id]))),scope=$("logical-proposal-scope").value;
+   const elements=regions(svg),available=elements.filter(el=>scope==="all"||layerSet.has(el.id));
+   if(!available.length||available.length>512)throw Error("Choose a nonempty scope of at most 512 source regions. Use Layers batch selection for larger artwork.");
+   // Preserve full-document paint indices even in a batch.
+   const indices=new Map(elements.map((el,i)=>[el.id,i]));
+   const measured=measureSemanticSources(svg,available,owners,state.effects);
+   const records=measured.records.map(r=>({...r,paintIndex:indices.get(r.id)}));
+   const result=proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value)});
+   const names=new Map(available.map(el=>[el.id,label(el)]));
+   const rows=result.proposals.map((p,i)=>{
+    const box=document.createElement("fieldset"),legend=document.createElement("legend"),choose=document.createElement("input"),pick=document.createElement("label"),title=document.createElement("input"),detail=document.createElement("p");
+    legend.textContent="Candidate "+(i+1)+(p.ambiguous?" · competing relationship":"");
+    choose.type="checkbox";pick.append(choose,document.createTextNode(" Accept candidate"));box.append(legend,pick);
+    title.type="text";title.maxLength=80;title.value="Semantic object "+(i+1);title.setAttribute("aria-label","Candidate "+(i+1)+" name");box.append(title);
+    detail.className="hint";detail.textContent=p.members.length+" regions · minimum affinity "+p.minimumAffinity.toFixed(2)+" · competing affinity "+p.competingAffinity.toFixed(2);box.append(detail);
+    const members=p.members.map(id=>{const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=true;label.append(check,document.createTextNode(" "+(names.get(id)||id)));box.append(label);return {id,check};});
+    $("logical-proposals").append(box);
+    const update=()=>{$("logical-proposal-apply").disabled=!groupingCurrent()||!groupingSnapshot.rows.some(r=>r.choose.checked);};
+    choose.onchange=update;return {choose,title,members};
+   });
+   groupingSnapshot={project:state.id,svg:state.svg,effects:state.effects,result,rows,available:records.filter(r=>r.owner===null).map(r=>r.id)};
+   $("logical-proposal-status").textContent=result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Review each candidate.";
+   $("logical-proposal-discard").disabled=false;
+  }catch(e){clearGrouping(e.message);}finally{host.remove();}
+ };
+ $("logical-proposal-discard").onclick=()=>clearGrouping("Proposals discarded; no changes applied.");
+ $("logical-proposal-apply").onclick=()=>{
+  try{
+   if(!groupingCurrent())throw Error("Proposal is stale. Generate fresh proposals.");
+   const snap=groupingSnapshot,svg=parse(state.svg),available=new Set(logicalSourceIds(svg));
+   const groups=snap.rows.flatMap((row,i)=>row.choose.checked?[{proposalIndex:i,id:"soi-"+uid().slice(3),name:row.title.value,kind:"other",members:row.members.filter(m=>m.check.checked).map(m=>m.id)}]:[]);
+   const next=applyReviewedLogicalGroups(logicalRegistry(svg),groups,snap.available.filter(id=>available.has(id)),snap.result.proposals);
+   writeLogicalRegistry(svg,next);clearGrouping("Reviewed proposals applied; paint order unchanged.");
+   commit({...state,svg:serial(svg)},selected);
+   refreshLogicalGroups(parse(state.svg),groups[0].id);status(groups.length+" reviewed semantic objects created in one undoable action.");
+  }catch(e){$("logical-proposal-status").textContent=e.message;status(e.message);}
+ };
  function refreshSemanticSpatial(){
+  refreshGrouping();
   $("logical-analyze").disabled=!selected;
   if(spatialSnapshot&&(spatialSnapshot.svg!==state.svg||spatialSnapshot.effects!==state.effects||spatialSnapshot.id!==selected||spatialSnapshot.project!==state.id)){
    spatialSnapshot=null;$("logical-spatial-results").replaceChildren();$("logical-spatial-status").textContent="Selection or artwork changed. Analyze again.";

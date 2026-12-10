@@ -112,3 +112,20 @@ export function logicalDescendantMembers(value,id){
  if(!byId.has(id))throw Error("Unknown semantic object.");
  visit(byId.get(id));return out;
 }
+
+// Apply only reviewed new groups, atomically through existing registry validation.
+export function applyReviewedLogicalGroups(value,groups,available,proposed){
+ let next=validateLogicalGroups(value);
+ if(!Array.isArray(groups)||!groups.length||groups.length>64||!Array.isArray(proposed)||proposed.length>64)throw Error("Choose reviewed semantic proposals.");
+ const seen=new Set(),candidateMembers=new Set();
+ for(const p of proposed){
+  if(!p||!Array.isArray(p.members)||p.members.length<2||p.members.length>32||p.members.some(id=>!regionId(id)||candidateMembers.has(id)))throw Error("Invalid semantic proposal membership.");
+  for(const id of p.members)candidateMembers.add(id);
+ }
+ for(const g of groups){
+  if(!g||!Number.isInteger(g.proposalIndex)||g.proposalIndex<0||g.proposalIndex>=proposed.length||seen.has(g.proposalIndex)||!Array.isArray(g.members)||g.members.length<2||g.members.some(id=>!proposed[g.proposalIndex].members.includes(id)))throw Error("Review only source members in one proposed group.");
+  seen.add(g.proposalIndex);
+  next=changeLogicalGroup(next,{action:"create",id:g.id,name:g.name,kind:g.kind,members:g.members},available);
+ }
+ return next;
+}

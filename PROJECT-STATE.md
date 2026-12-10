@@ -99,3 +99,6 @@ Read-only local spatial evidence in Layers / Artistic objects & roles, shared tr
 
 ## Website increment 03 — 2026-12-10
 Added /lite/, /motion/, /artwork/, /technology/ as standalone secondary product pages. Original authorized Lite link, existing Prism/Revenant composition/group/motion exhibit, and engineering evidence retained. No new application deployment, release marker, AI requests or authentication changes. Static route and script syntax checks passed; browser and external media availability pending. Protected homepage unchanged. Links through /start/. Forward-revert website-only increment to roll back.
+
+## SOI-04 candidate — 2026-12-10
+Correct SOI-03 browser test transient class normalization. Local complete-link grouping, explicit review/member exclusion, protected logical ownership, bounded whole/batch scope and one undoable metadata-only transaction. Exploratory private benchmark runner; full qualification required; no production release.

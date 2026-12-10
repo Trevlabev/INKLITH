@@ -88,17 +88,20 @@ try{
  await editor.locator('[data-workspace="export"]').click();
  const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-video").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
  if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
- const decoded=await editor.evaluate(async ({bytes,mime})=>{
- const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:mime})),v=document.createElement("video"),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});v.muted=true;v.playsInline=true;v.src=url;
+ const testVideoMime=videoFile.suggestedFilename().endsWith(".webm")?"video/webm":"video/mp4";
+ const testVideoUrl="http://127.0.0.1:8765/qualification-video."+testVideoMime.split("/")[1];
+ await editor.route(testVideoUrl,route=>route.fulfill({status:200,contentType:testVideoMime,body:videoBytes}));
+ const decoded=await editor.evaluate(async url=>{
+ const v=document.createElement("video"),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});v.muted=true;v.playsInline=true;
  try{
-  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Video did not decode")),8000);v.onloadeddata=()=>{clearTimeout(timer);resolve();};v.onerror=()=>{clearTimeout(timer);reject(Error("Video decode failed"));};});
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Video did not decode")),8000);v.onloadeddata=()=>{clearTimeout(timer);resolve();};v.onerror=()=>{clearTimeout(timer);reject(Error("Video decode failed"));};v.src=url;});
   const frame=()=>{g.drawImage(v,0,0,128,128);return g.getImageData(0,0,128,128).data;};
   const first=frame();await v.play();
   await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Video playback did not advance")),6000);const check=()=>{if(v.currentTime>=1.1){clearTimeout(timer);resolve();}else requestAnimationFrame(check);};check();});
   const last=frame();let changed=0;for(let i=0;i<first.length;i+=4)if(Math.max(Math.abs(first[i]-last[i]),Math.abs(first[i+1]-last[i+1]),Math.abs(first[i+2]-last[i+2]))>20)changed++;
   return {changed,width:v.videoWidth,height:v.videoHeight};
- }finally{v.pause();v.removeAttribute("src");v.load();URL.revokeObjectURL(url);}
- },{bytes:[...videoBytes],mime:videoFile.suggestedFilename().endsWith(".webm")?"video/webm":"video/mp4"});
+ }finally{v.pause();v.removeAttribute("src");v.load();}
+ },testVideoUrl);await editor.unroute(testVideoUrl);
  assert.ok(decoded.changed>50,"Exported video must decode and contain visible frame differences");assert.equal(decoded.width,1000);assert.equal(decoded.height,1000);
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.

@@ -330,9 +330,9 @@ $("motion-test-local").onclick=()=>{
   // Deliberately isolate the renderer from all AI, camera, motion and relationship settings.
   // Original scene, visibility and history are not mutated.
   const base=neutralDirectorScene(scene),test=presetScene(base,{id:"float",target:"whole",strength:100,replace:true}),before=serialize();
-  const testScene=test.scene;
+  const testScene=test;
   session.validate(testScene);
-  showMotionProposal({model:"local"},{scene:testScene,summary:"Temporary whole-artwork float: tests local rendering and playback, not AI quality.",roles:[],blocks:[],targets:[test.target],links:[],paths:[],camera:null,replacedBlocks:0,manualReplacements:0,localTest:true},before,session);
+  showMotionProposal({model:"local"},{scene:testScene,summary:"Temporary whole-artwork float: tests local rendering and playback, not AI quality.",roles:[],blocks:[],targets:["artwork-motion-root"],links:[],paths:[],camera:null,replacedBlocks:0,manualReplacements:0,localTest:true},before,session);
   motionAIStatus(aiPending.visual.motion?"Local playback test detected visible movement. AI generation is not involved.":"Local playback test did not detect visible movement. Check artwork visibility and covering layers before paying for another proposal.");
   availability();$("play").click();
  }catch(e){clearMotionProposal("Local playback test failed: "+e.message);availability();}

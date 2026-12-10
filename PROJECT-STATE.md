@@ -105,3 +105,7 @@ Correct SOI-03 browser test transient class normalization. Local complete-link g
 
 ## SOI-04B candidate — 2026-12-10
 SOI-03/04 full qualification passed (48632573866). Optional multi-scale grouping uses distributed cluster support, preserves existing complete-link default, review/undo and paint order. Private benchmark at .70 P 79.83%, R 18.07%, F1 29.47% (exploratory; exact top-level matches unchanged at 30). 23 targeted tests passed; full browser qualification required; no production release.
+
+
+## Website QA — 2026-12-10
+Expanded static page/stylesheet audit and pinned studio CSS dependency inventory; read-only website QA workflow. Source checks and fixtures passed; actual workflow/provider checks pending. All published docs, application code, release markers and deployment settings unchanged. See WEBSITE.md.

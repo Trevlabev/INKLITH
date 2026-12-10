@@ -11,7 +11,7 @@ import {RECIPES,RECIPE_MAX_BYTES,validateRecipe,builtinRecipe,captureRecipe,appl
 import {programEdit,programTarget,retimeProgram} from "./motion-program.mjs";
 import {detachProgram} from "./motion-scene.mjs";
 import {DIRECTOR_LIMITS,prepareDirectorScene,validateDirectorInput,candidateFromDirector,neutralDirectorScene} from "./motion-director.mjs";
-import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot} from "./artwork-intelligence.mjs";
+import {ART_ROLES,ART_PIVOTS,analyzeArtwork,artworkAnnotation,setArtworkAnnotation,setLayerPivot,FORM_LIMITS,validateFormInput,validateFormProposal,applyFormOrganization} from "./artwork-intelligence.mjs";
 import {CAMERA_MOVES,CAMERA_FRAMES,defaultCamera,editCamera,clearCamera,setCameraDepth,cameraFrameDimensions} from "./motion-camera.mjs";
 import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
@@ -24,7 +24,7 @@ let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,e
 const workspace=mountMotionWorkspace();
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
-const controls=["motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
+const controls=["form-page","form-analyze","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
 const MARKER_LIMIT=96,KEY_PAGE_SIZE=50;let keyPage=0;
 const labels={x:"Position X",y:"Position Y",rotation:"Rotation",scaleX:"Scale X",scaleY:"Scale Y",opacity:"Opacity"};
 const notice=(s,error=false)=>{$("motion-notice").textContent=s;$("motion-notice").dataset.error=String(error);};
@@ -47,6 +47,8 @@ function availability(){
  $("link-remove").disabled=busy||!session||!scene?.links?.items.some(l=>l.follower===$("link-follower").value);
  $("link-family").disabled=busy||!session||!$("link-leader").value||!scene?.artwork?.layers.some(a=>a.id===$("link-leader").value&&a.family);
  for(const b of $("link-list").querySelectorAll("button"))b.disabled=busy||!session;
+ if(formPending&&(formPending.session!==session||formPending.before!==serialize()))clearForm("Scene changed. Run a new analysis.");
+ $("form-apply").disabled=busy||!formPending;$("form-discard").disabled=busy||!formPending;
  if(aiPending&&(aiPending.session!==session||aiPending.before!==serialize()))clearMotionProposal("Animation changed; the unaccepted proposal was discarded.");
  $("motion-ai-generate").disabled=busy||!session||!$("motion-ai-brief").value.trim()||scene.durationMs<1000||scene.durationMs>30000;
  if(aiPending)for(const id of ["save-scene","save-frame","export-video"])$(id).disabled=true;
@@ -161,6 +163,7 @@ function renderArtworkIntelligence(){
  if(!scene)return;
  const analysis=analyzeArtwork(scene,session.whiteFields),selected=analysis.find(a=>a.id===artTarget)||analysis[0];
  if(!selected)return;
+ renderFormPages();
  artTarget=selected.id;const obj=scene.objects.find(o=>o.id===artTarget);
  $("art-target").replaceChildren(...analysis.map(a=>new Option(a.name+(a.policy==="static"?" · protected":""),a.id)));$("art-target").value=artTarget;
  $("art-role").value=selected.role;$("art-policy").value=selected.policy;$("art-family").value=selected.family;
@@ -173,6 +176,69 @@ function renderArtworkIntelligence(){
  const families=new Map();for(const a of analysis)if(a.family)families.set(a.family,(families.get(a.family)||0)+1);
  $("art-families").textContent=families.size?"Approved families: "+[...families].map(([f,n])=>f+" ("+n+")").join(" · "):"No approved semantic families yet.";
 }
+let formPending=null;
+function clearForm(message="Choose a batch to analyze."){
+ formPending=null;$("form-review").hidden=true;$("form-rows").replaceChildren();$("form-status").textContent=message;
+}
+function renderFormPages(){
+ const n=scene.objects.filter(o=>o.kind==="layer").length,pages=Math.ceil(n/FORM_LIMITS.layers),select=$("form-page"),old=Number(select.value)||0;
+ select.replaceChildren(...Array.from({length:pages},(_,i)=>new Option("Layers "+(i*FORM_LIMITS.layers+1)+"–"+Math.min(n,(i+1)*FORM_LIMITS.layers),String(i))));
+ select.value=String(Math.min(old,Math.max(0,pages-1)));
+ if(formPending&&(formPending.session!==session||formPending.before!==serialize()))clearForm("Scene changed. Run a new analysis.");
+}
+function formContactSheet(layers){
+ const c=document.createElement("canvas"),sample=document.createElement("canvas");c.width=768;c.height=430+Math.ceil(layers.length/4)*150;
+ try{
+  const g=c.getContext("2d");g.fillStyle="#dedede";g.fillRect(0,0,c.width,c.height);g.fillStyle="#171717";g.font="bold 16px sans-serif";g.fillText("Original artwork",12,22);
+  sample.width=736;sample.height=390;session.renderer(session.initial()).render(sample,0);g.drawImage(sample,16,28);
+  for(let i=0;i<layers.length;i++){
+   const x=(i%4)*192,y=430+Math.floor(i/4)*150;g.fillStyle="#f7f7f7";g.fillRect(x+4,y+4,184,142);
+   g.fillStyle="#171717";g.font="bold 16px sans-serif";g.fillText(String(i+1),x+10,y+22);
+   session.drawLayerThumbnail(g,layers[i].id,x+8,y+28,176,114);
+  }
+  return c.toDataURL("image/jpeg",.82);
+ }finally{c.width=c.height=sample.width=sample.height=1;}
+}
+$("form-page").onchange=()=>clearForm();
+$("form-analyze").onclick=async()=>{
+ if(!session||busy)return;
+ if(!confirm("Send a small composite image, numbered layer thumbnails, names and registered bounds to the configured AI provider? One request may incur charges. Original artwork remains local and unchanged."))return;
+ stop();clearForm("Preparing visual evidence…");busy=true;availability();
+ const before=serialize(),requestSession=session,abort=new AbortController(),timer=setTimeout(()=>abort.abort(),FORM_LIMITS.timeoutMs+10000);let sent=false;
+ try{
+  const start=Number($("form-page").value)*FORM_LIMITS.layers,objects=scene.objects.filter(o=>o.kind==="layer").slice(start,start+FORM_LIMITS.layers);
+  const layers=objects.map((o,i)=>({id:o.id,name:o.name,number:i+1,bounds:[...o.origin,o.asset.width,o.asset.height]}));
+  const input=validateFormInput({layers,image:formContactSheet(layers)});
+  $("form-status").textContent="Analyzing one batch. No changes applied.";
+  sent=true;const response=await fetch("/api/ai/form",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(input),signal:abort.signal});
+  const data=await response.json();if(!response.ok)throw Error(String(data.error||"Form analysis failed.").slice(0,300));
+  if(session!==requestSession||serialize()!==before)throw Error("Artwork changed during analysis.");
+  const result=validateFormProposal(data.proposal,input),names=new Map(layers.map(o=>[o.id,o.name]));
+  const rows=[];
+  for(const a of result.layers){
+   const section=document.createElement("fieldset"),title=document.createElement("legend"),include=document.createElement("input"),selectLabel=document.createElement("label");
+   title.textContent=names.get(a.id);section.append(title);include.type="checkbox";include.checked=!!a.subject&&!!a.component&&!artworkAnnotation(scene,a.id).family;selectLabel.append(include," Apply this classification");section.append(selectLabel);
+   const fields={};for(const [key,max] of [["subject",28],["component",28],["function",40]]){
+    const label=document.createElement("label"),field=document.createElement("input");label.textContent=key[0].toUpperCase()+key.slice(1);field.type="text";field.maxLength=max;field.value=a[key];label.append(field);section.append(label);fields[key]=field;
+   }
+   const role=document.createElement("select"),roleLabel=document.createElement("label");roleLabel.textContent="Broad role";role.replaceChildren(...ART_ROLES.map(r=>new Option(r,r)));role.value=a.role;roleLabel.append(role);section.append(roleLabel);
+   const note=document.createElement("p");note.className="hint";note.textContent=a.note+(artworkAnnotation(scene,a.id).family?" Existing approved family; not selected by default.":"");section.append(note);
+   $("form-rows").append(section);rows.push({a,include,fields,role});
+  }
+  formPending={session:requestSession,before,rows};$("form-review").hidden=false;$("form-status").textContent="Review and edit the proposed labels. Uncertain and already organized layers are not selected automatically.";
+ }catch(e){clearForm((e.name==="AbortError"?"Form analysis timed out.":e.message)+(sent?" The provider may have billed the attempt. No automatic retry.":""));}
+ finally{clearTimeout(timer);busy=false;availability();}
+};
+$("form-discard").onclick=()=>clearForm("Proposal discarded. Artwork unchanged.");
+$("form-apply").onclick=()=>{
+ if(busy||!formPending||formPending.session!==session||formPending.before!==serialize()){clearForm("Stale proposal. Analyze again.");return;}
+ try{
+  const chosen=formPending.rows.filter(r=>r.include.checked).map(r=>({...r.a,subject:r.fields.subject.value.trim(),component:r.fields.component.value.trim(),function:r.fields.function.value.trim(),role:r.role.value}));
+  if(!chosen.length||chosen.some(o=>!o.subject||!o.component))throw Error("Choose at least one complete subject and component classification.");
+  const next=applyFormOrganization(scene,chosen);
+  session.validate(next);clearForm("Organization applied. Use the semantic family controls to link related layers.");commitScene(next,"Form organization applied. Source artwork, layer order and existing motion unchanged. Undo restores names and families.");
+ }catch(e){notice(e.message,true);}
+};
 $("art-target").onchange=()=>{artTarget=$("art-target").value;renderArtworkIntelligence();};
 $("art-use-suggestion").onclick=()=>{if(!session||busy)return;const a=analyzeArtwork(scene,session.whiteFields).find(x=>x.id===artTarget);if(!a)return;$("art-role").value=a.suggestion;if(!$("art-family").value&&a.suggestedFamily)$("art-family").value=a.suggestedFamily;};
 $("art-save").onclick=()=>{if(!session||busy)return;try{commitScene(setArtworkAnnotation(scene,{id:artTarget,role:$("art-role").value,policy:$("art-policy").value,family:$("art-family").value}),"Artwork guidance saved. AI protection applies to future proposals.");}catch(e){notice(e.message,true);}};

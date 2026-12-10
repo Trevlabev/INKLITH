@@ -1,3 +1,4 @@
+import {FORM_LIMITS,validateFormInput,buildFormRequest,readFormResponse} from "../artwork-intelligence.mjs";
 import {validateComponentScope,assertComponentOperations} from "../artistic-scene.mjs";
 import {DIRECTOR_LIMITS,validateDirectorInput,buildDirectorRequest,readDirectorResponse} from "../motion-director.mjs";
 import {validateFinish,finishDirection,finishPreset} from "../finish-presets.mjs";
@@ -154,9 +155,18 @@ export default {
    }catch{return fail("Shared library request failed.",400);}
   }
   if(url.pathname==="/api/ai/status"&&request.method==="GET")return json({configured:!!env.OPENAI_API_KEY&&!!env.QUOTA,dailyLimit:null,model:env.OPENAI_MODEL||"gpt-6.2-sol",imageModel:env.OPENAI_IMAGE_MODEL||"gpt-image-2.5-flare"});
-  if(!["/api/ai/propose","/api/ai/image","/api/ai/motion"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
+  if(!["/api/ai/propose","/api/ai/image","/api/ai/motion","/api/ai/form"].includes(url.pathname)||request.method!=="POST")return fail("Not found.",404);
   if(request.headers.get("origin")!==url.origin||!/^application\/json(?:;|$)/i.test(request.headers.get("content-type")||""))return fail("Same-origin JSON required.",403);
   if(!env.OPENAI_API_KEY||!env.QUOTA)return fail("AI is not configured.",503);
+  if(url.pathname==="/api/ai/form"){
+   let b;try{b=validateFormInput(await readBody(request,FORM_LIMITS.bodyBytes));}catch(e){return fail(e.message);}
+   try{
+    const upstream=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{Authorization:"Bearer "+env.OPENAI_API_KEY,"Content-Type":"application/json"},body:JSON.stringify(buildFormRequest(b,env)),signal:AbortSignal.timeout(FORM_LIMITS.timeoutMs)});
+    if(!upstream.ok)return fail("Form analysis provider rejected the request (HTTP "+upstream.status+").",502);
+    const data=await readBody(upstream,240000),proposal=readFormResponse(data,b);
+    return json({proposal,model:data.model||env.OPENAI_MODEL||"gpt-6.2-sol",usage:{input_tokens:data.usage?.input_tokens??null,output_tokens:data.usage?.output_tokens??null}});
+   }catch(e){return fail(e.name==="TimeoutError"||e.name==="AbortError"?"Form analysis timed out.":"No valid complete form analysis returned.",502);}
+  }
   if(url.pathname==="/api/ai/motion"){
    let b;try{b=validateDirectorInput(await readBody(request,DIRECTOR_LIMITS.bodyBytes));}catch(e){return fail(e.message);}
    // One explicit provider call; no portfolio retrieval, image generation or automatic retry.

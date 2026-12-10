@@ -71,3 +71,7 @@ Prepared direct-preview autoplay, original/candidate comparison, visual-motion d
 
 ## 0.42.17 — Production export correction
 0.42.16 deployed. Actual user screenshots identify URL safety rejection and static-source GIF. Scoped Worker CSP correction, production-header browser regression, preserved unapplied preview with explicit apply in Export, key-aware static-source preflight. Full qualification pending.
+
+
+## Director reliability — IK-BUG-001 (development candidate)
+User reported ordinary subtitle revision rejected with unknown/noneditable target. Added bounded valid-JSON region context with source IDs, fill, parent and artboard bounds; exact target preflight and isolated outlined-text operation using local raster-to-vector conversion. Generic bold sans-serif printable ASCII, contiguous untransformed single-color sibling glyphs only; native typography, raster editing, arbitrary grouping and font matching remain outside this increment. Synthetic browser and Worker contract tests added; CI, live deployment and actual provider/user project acceptance pending. No workplace artwork or paid AI request. No production release marker while concurrent release qualification is unresolved.

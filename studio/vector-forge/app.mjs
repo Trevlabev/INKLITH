@@ -1102,6 +1102,52 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    throw Error("AI returned an invisible design: the validated SVG renders fully transparent at preview resolution.");
   }finally{if(canvas)canvas.width=canvas.height=1;}
  }
+ // The context describes actual source regions, not generated material overlays.
+ function directorRegionContext(base,priority=""){
+  const svg=parse(base.svg),host=node("svg",{width:1,height:1});host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";
+  host.append(svg);document.body.append(host);
+  try{
+   const all=regions(svg),ordered=[...all].sort((a,b)=>Number(b.id===priority)-Number(a.id===priority));
+   const registry={registryVersion:1,complete:true,regions:[],materialEffects:{}};
+   for(const el of ordered){
+    const rec={id:el.id,label:label(el).slice(0,100),type:el.localName,fill:(el.getAttribute("fill")||"inherited").slice(0,100)};
+    const parent=el.parentElement;if(parent?.localName==="g")rec.group={id:parent.id||"",label:(parent.getAttribute("data-vf-label")||"").slice(0,100)};
+    try{const box=el.getBBox(),m=artboardMatrix(svg,el),p=[[box.x,box.y],[box.x+box.width,box.y],[box.x,box.y+box.height],[box.x+box.width,box.y+box.height]].map(([x,y])=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]]),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);const b=[Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys)];if(b.every(Number.isFinite))rec.bounds=b.map(v=>Math.round(v*100)/100);}catch{}
+    registry.regions.push(rec);if(base.effects[el.id])registry.materialEffects[el.id]=base.effects[el.id];
+    if(JSON.stringify(registry).length>15980){registry.regions.pop();delete registry.materialEffects[el.id];registry.complete=false;break;}
+   }
+   return JSON.stringify(registry);
+  }finally{host.remove();}
+ }
+ function replaceOutlinedText(svg,effects,operations,only){
+  const replacements=operations.filter(o=>o.action==="replace_text");
+  if(replacements.length!==1||operations.some(o=>!["replace_text","delete"].includes(o.action)))throw Error("Text replacement must be one isolated operation plus deletions of its old glyphs.");
+  const op=replacements[0],ids=operations.map(o=>o.target);
+  if(new Set(ids).size!==ids.length||ids.length>120||only&&(ids.length!==1||ids[0]!==only))throw Error("Text replacement exceeds its authorized target scope.");
+  if(typeof op.text!=="string"||!op.text.trim()||op.text.length>100||!/^[\x20-\x7e]+$/.test(op.text)||op.colors.length!==1||!/^#[0-9a-f]{6}$/i.test(op.colors[0])||op.numbers.length)throw Error("Text replacement supports one line of 1–100 printable ASCII characters and a solid color.");
+  const targets=ids.map(id=>lookup(svg,id)),anchor=lookup(svg,op.target),parent=anchor?.parentElement;
+  if(!parent||targets.some(el=>!el||!regions(svg).includes(el)||el.parentElement!==parent||!["path","rect","circle","ellipse","polygon"].includes(el.localName)||el.hasAttribute("transform")||el.closest('[display="none"],[visibility="hidden"],[clip-path],[mask],[data-vf-owner]')||effects[el.id]||[...svg.querySelectorAll("[data-vf-owner]")].some(g=>g.getAttribute("data-vf-owner")===el.id)||el.hasAttribute("stroke")&&el.getAttribute("stroke")!=="none"))throw Error("Text outlines must be editable, untransformed, unmasked sibling shapes without strokes or active materials. Select or isolate the lettering first.");
+  const firstFill=anchor.getAttribute("fill");if(targets.some(el=>el.getAttribute("fill")!==firstFill))throw Error("Text outline colors differ. Isolate the intended single-color lettering first.");
+  for(let p=parent;p;p=p.parentElement){if(p.hasAttribute("stroke")&&p.getAttribute("stroke")!=="none")throw Error("Inherited strokes are not supported for outlined text replacement.");if(p===svg)break;}
+  const siblings=[...parent.children],indices=targets.map(el=>siblings.indexOf(el)).sort((a,b)=>a-b);
+  if(indices.at(-1)-indices[0]+1!==indices.length)throw Error("Text outlines are interleaved with other artwork. Group the lettering before replacing it.");
+  const geometry=targets.map(el=>sampledGeometry(el)?.bounds);if(geometry.some(b=>!b))throw Error("Could not measure the original lettering.");
+  const x=Math.min(...geometry.map(b=>b.x)),y=Math.min(...geometry.map(b=>b.y)),w=Math.max(...geometry.map(b=>b.x+b.width))-x,h=Math.max(...geometry.map(b=>b.y+b.height))-y;
+  if(!(w>0&&h>0&&Number.isFinite(w+h)))throw Error("Text region has no usable bounds.");
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");if(!ctx)throw Error("Local text rendering unavailable.");
+  const font="bold 100px sans-serif";ctx.font=font;const m=ctx.measureText(op.text),left=m.actualBoundingBoxLeft,right=m.actualBoundingBoxRight,ascent=m.actualBoundingBoxAscent,descent=m.actualBoundingBoxDescent,tw=left+right,th=ascent+descent;
+  if(![left,right,ascent,descent,tw,th].every(Number.isFinite)||tw<=0||th<=0)throw Error("Could not measure replacement text.");
+  const pad=2,scale=Math.min(508/tw,508/th);canvas.width=Math.ceil(tw*scale)+2*pad;canvas.height=Math.ceil(th*scale)+2*pad;
+  try{
+   ctx.font=font;ctx.fillStyle=op.colors[0];ctx.setTransform(scale,0,0,scale,pad+left*scale,pad+ascent*scale);ctx.fillText(op.text,0,0);
+   const traced=traceRaster(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height,{extended:true,colors:2,minArea:1,smoothing:false}),d=regions(parse(traced.svg)).map(el=>el.getAttribute("d")).join(" ");
+   if(!d||!isValidPathData(d))throw Error("Could not construct editable lettering outlines.");
+   const fit=Math.min(w/tw,h/th),s=fit/scale,tx=x+(w-tw*fit)/2-pad*s,ty=y+(h-th*fit)/2-pad*s;
+   const replacement=node("path",{id:anchor.id,"data-vf-label":"Replacement lettering (outlined sans-serif)",d,fill:op.colors[0],"fill-rule":"evenodd",stroke:"none",transform:"translate("+tx+" "+ty+") scale("+s+")"});
+   // Insert at the first original glyph's stacking position; preserve unrelated DOM nodes.
+   parent.insertBefore(replacement,siblings[indices[0]]);for(const el of targets){el.remove();delete effects[el.id];}
+  }finally{canvas.width=canvas.height=1;}
+ }
  function candidateFromProposal(proposal,base,task,only){
   if(!proposal||typeof proposal.summary!=="string"||!Array.isArray(proposal.operations)||proposal.operations.length>160)throw Error("Invalid AI proposal.");
   if(task==="critique"){if(proposal.svg||proposal.operations.length)throw Error("Unexpected critique changes.");return null;}
@@ -1109,6 +1155,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(proposal.svg)throw Error("A revision may not replace the entire SVG.");
   if(!proposal.operations.length)return null;
   const svg=parse(base.svg),effects=structuredClone(base.effects),initial=new Set(regions(svg).map(el=>el.id));
+  // Validate targets against the immutable source before constructing a candidate.
+  const removed=new Set();
+  for(const o of proposal.operations){
+   if(!o||typeof o.target!=="string"||typeof o.action!=="string")throw Error("Invalid AI operation.");
+   if(only&&(o.target!==only||o.action==="add_path"))throw Error("Proposal attempts to change a protected region.");
+   if(o.action!=="add_path"&&(!initial.has(o.target)||removed.has(o.target)))throw Error("Proposal targets an unknown or noneditable region. Select the intended lettering or shape; no changes applied and no automatic paid retry.");
+   if(o.action==="delete")removed.add(o.target);
+  }
+  if(proposal.operations.some(o=>o.action==="replace_text")){
+   for(const o of proposal.operations)if(!Array.isArray(o.colors)||!Array.isArray(o.numbers)||typeof o.text!=="string"||typeof o.label!=="string"||o.action==="delete"&&(o.colors.length||o.numbers.length))throw Error("Invalid text replacement operation.");
+   replaceOutlinedText(svg,effects,proposal.operations,only);return {...base,svg:serial(parse(serial(svg))),effects};
+  }
   const hex=v=>typeof v==="string"&&/^(#[0-9a-f]{6}|none)$/i.test(v);
   for(const o of proposal.operations){
    if(!o||!Array.isArray(o.colors)||!o.colors.every(hex)||!Array.isArray(o.numbers)||!o.numbers.every(n=>Number.isFinite(n)&&Math.abs(n)<=100000)||typeof o.text!=="string"||typeof o.label!=="string")throw Error("Invalid AI operation.");
@@ -1439,7 +1497,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    }
    const images=includeCanvas?[await scenePreview(source)]:[];
    if($("ai-reference").checked&&!$("reference").hidden){if(!$("reference").complete)throw Error("Reference is still loading.");images.push(jpegPreview($("reference")));}
-   const context=includeCanvas?JSON.stringify({regions:regions(parse(source.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:source.effects}).slice(0,16000):"";
+   const context=includeCanvas?directorRegionContext(source,requestSelected):"";
    if(JSON.stringify(state)!==baseKey)throw Error("Canvas changed before submission. Try again.");
    aiMessage(["create","reconstruct"].includes(task)?"Constructing editable SVG artwork · complex designs may take several minutes. Paid request submitted. Keep this page open.":"Developing "+(task==="edit"?"artwork revision":"critique")+" · paid request submitted. Keep this page open.");control=aiSignal(["create","reconstruct"].includes(task)?630000:task==="edit"?450000:175000);sent=true;
    const requestedAt=performance.now();const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt:directedPrompt,svg:source.svg,context,selected:requestSelected,selectedOnly:!!only,images,portfolio:portfolioApproved,...finishRequest,...(stage?{stage}:{})})});
@@ -1881,7 +1939,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{
    const images=[await scenePreview(base)];
    if($("ai-reference").checked&&!$("reference").hidden&&$("reference").complete&&$("reference").naturalWidth)images.push(jpegPreview($("reference")));
-   const context=JSON.stringify({regions:regions(parse(base.svg)).map(el=>({id:el.id,label:label(el),type:el.localName})),materialEffects:base.effects}).slice(0,16000);
+   const context=directorRegionContext(base,requestSelected);
    const guide=aiFinishRequest?.artDirection||"";const prompt=composeBrief("Review this unaccepted candidate against the original direction: "+aiOriginalPrompt+"\nRefinement direction: "+direction,guide);
    control=aiSignal(task==="reconstruct"?630000:450000);const data=await api("/api/ai/propose",{method:"POST",signal:control.signal,headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:task,prompt,svg:base.svg,context,selected:requestSelected,selectedOnly:!!scope,images,portfolio:aiPortfolio,...aiFinishRequest,...(stage?{stage}:{})})});
    if(JSON.stringify(state)!==originalKey)throw Error("Original canvas changed; discard the stale proposal.");

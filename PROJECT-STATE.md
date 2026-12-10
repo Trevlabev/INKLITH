@@ -41,3 +41,7 @@ Implemented optional AI Motion Director on main: scoped metadata by default, opt
 
 ## 0.42.10 — Linked component movement
 0.42.9 verified deployed (48499941346). Implemented persistent sibling-layer attachment, follow, delayed follow, mirrored translation and orbit, approved-family linking and protection propagation. Scene v5, earlier versions readable. AI receives scoped read-only relationships. Full qualification pending; no paid generation, original artwork unchanged.
+
+
+## 0.42.11 — Perform and spring follow
+0.42.10 deployed (48501720358). Added direct positional gesture recording and deterministic spring follower response; existing source registration and unrelated editable tracks retained. Full qualification pending. No paid AI.

@@ -61,3 +61,7 @@ Prepared direct-preview autoplay, original/candidate comparison, visual-motion d
 
 ## 0.42.15 — Motion stabilization
 0.42.14 provider-confirmed deployed. Added local no-cost playback diagnostic and main-canvas accept/discard controls; expanded synthetic regression to visual acceptance and decoded export. Feature expansion paused pending artist acceptance. Actual user-artwork and paid-provider verification outstanding. Fresh qualification required.
+
+
+## 0.42.16 — Export reliability
+0.42.15 verified deployed (48563056495). Replaced single auto-download capture workflow with local frame-by-frame AVC MP4 when supported, explicit compatibility recorder, animated GIF, actual-file verification and explicit save/share. Full qualification pending; user's exact device and failed file unavailable.

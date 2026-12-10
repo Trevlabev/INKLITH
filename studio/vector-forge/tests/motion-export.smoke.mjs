@@ -86,7 +86,7 @@ try{
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#scrub").getAttribute("max"),"4000");
  await editor.locator("#clip-duration").selectOption("2000");
  await editor.locator('[data-workspace="export"]').click();
- const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-video").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
+ await editor.locator("#export-format").selectOption("native");await editor.locator("#export-video").click();await editor.locator("#export-result").waitFor({state:"visible",timeout:45000});const videoDownload=editor.waitForEvent("download",{timeout:20000});await editor.locator("#export-download").click();const videoFile=await videoDownload;const videoBytes=await readFile(await videoFile.path());assert.ok(videoBytes.length>1000);assert.ok(videoFile.suggestedFilename().endsWith(".webm")||videoFile.suggestedFilename().endsWith(".mp4"));
  if(videoFile.suggestedFilename().endsWith(".webm"))assert.equal(videoBytes.subarray(0,4).toString("hex"),"1a45dfa3");else assert.equal(videoBytes.subarray(4,8).toString(),"ftyp");
  const testVideoMime=videoFile.suggestedFilename().endsWith(".webm")?"video/webm":"video/mp4";
  const testVideoUrl="http://127.0.0.1:8765/qualification-video."+testVideoMime.split("/")[1];
@@ -103,6 +103,14 @@ try{
  }finally{v.pause();v.removeAttribute("src");v.load();}
  },testVideoUrl);await editor.unroute(testVideoUrl);
  assert.ok(decoded.changed>50,"Exported video must decode and contain visible frame differences");assert.equal(decoded.width,1000);assert.equal(decoded.height,1000);
+ // Frame-by-frame GIF must contain independently decoded time-varying frames.
+ await editor.locator("#export-format").selectOption("gif");await editor.locator("#export-video").click();await editor.locator("#export-result").waitFor({state:"visible",timeout:45000});
+ const gifDownload=editor.waitForEvent("download");await editor.locator("#export-download").click();const gifFile=await gifDownload,gifBytes=await readFile(await gifFile.path());assert.equal(gifBytes.subarray(0,6).toString(),"GIF89a");assert.equal(gifBytes.readUInt16LE(6),480);assert.ok(gifFile.suggestedFilename().endsWith(".gif"));
+ const gifCheck=await editor.evaluate(async()=>{const blob=await (await fetch(document.querySelector("#export-gif-preview").src)).blob();if(typeof ImageDecoder==="undefined"||!await ImageDecoder.isTypeSupported("image/gif"))return {supported:false};const d=new ImageDecoder({data:await blob.arrayBuffer(),type:"image/gif"});try{await d.tracks.ready;const n=d.tracks.selectedTrack.frameCount,c=document.createElement("canvas");c.width=c.height=128;const ctx=c.getContext("2d");const pixels=[];for(const i of [0,Math.floor(n*.55)]){const r=await d.decode({frameIndex:i});ctx.drawImage(r.image,0,0,128,128);r.image.close();pixels.push(ctx.getImageData(0,0,128,128).data);}return {supported:true,n,changed:pixels[0].some((v,i)=>Math.abs(v-pixels[1][i])>16)};}finally{d.close();}});
+ if(gifCheck.supported){assert.ok(gifCheck.n>=12);assert.ok(gifCheck.changed);}
+ // Browser support is checked independently; if available exercise the actual MP4 path.
+ const avc=await editor.evaluate(async()=>{const {avcConfig}=await import("./motion-frame-export.mjs");return !!await avcConfig(480,480,30);});
+ if(avc){await editor.locator("#export-size").selectOption("480");await editor.locator("#export-format").selectOption("mp4");await editor.locator("#export-video").click();await editor.locator("#export-result").waitFor({state:"visible",timeout:90000});assert.match(await editor.locator("#export-verification").textContent(),/visible frame differences/);const mp4Download=editor.waitForEvent("download");await editor.locator("#export-download").click();const mp4Bytes=await readFile(await (await mp4Download).path());assert.equal(mp4Bytes.subarray(4,8).toString(),"ftyp");console.log("Frame-by-frame AVC MP4 qualified.");}else console.log("AVC VideoEncoder unavailable in this test browser; compatibility video and GIF qualified.");
  assert.deepEqual(editorErrors,[]);await editor.close();
  // Real cross-tab handoff from current illustration, ignores stale partial ZIP range.
  const opened=context.waitForEvent("page");await page.locator("#open-motion-assist").click();const direct=await opened;direct.on("dialog",d=>d.accept());

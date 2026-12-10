@@ -64,6 +64,10 @@ try{
    const registry=()=>page.locator("#stage svg").evaluate(svg=>JSON.parse(svg.getAttribute("data-vf-logical-groups")||'{"version":1,"groups":[]}'));
    const before=await art();
    const sourceIds=await page.locator("#stage rect").evaluateAll(els=>els.map(e=>e.id));assert.equal(sourceIds.length,3);
+   const evidence=await page.evaluate(async()=>{const {measureSemanticSources,analyzeSemanticNeighborhood}=await import("/transform-tools.mjs");const svg=document.querySelector("#stage svg"),rows=measureSemanticSources(svg,[...svg.querySelectorAll("rect")]);return analyzeSemanticNeighborhood(rows.records,rows.records[0].id);});
+   assert.equal(evidence.sourceCount,3);assert.ok(Math.abs(evidence.anchor.bounds.x-10)<1e-5);assert.ok(Math.abs(evidence.anchor.bounds.width-60)<1e-5);assert.equal(evidence.neighbors.length,2);assert.ok(evidence.neighbors.every(n=>n.relativePaintOrder==="above"));
+   await page.getByRole("button",{name:"SOI face base",exact:true}).click();await click("#logical-analyze");assert.match(await page.locator("#logical-spatial-status").textContent(),/3 measured, 0 excluded/);assert.equal(await page.locator("#logical-spatial-results > div").count(),2);assert.equal(await art(),before);
+   await page.getByRole("button",{name:"SOI hand",exact:true}).click();assert.equal(await page.locator("#logical-spatial-results > div").count(),0);assert.equal(await art(),before);
    for(const part of ["SOI face base","SOI face highlight"])await page.getByRole("checkbox",{name:"Include "+part+" in batch",exact:true}).check();
    await page.locator("#logical-name").fill("Face");await page.locator("#logical-kind").selectOption("anatomy");await click("#logical-create");
    let reg=await registry();assert.equal(reg.groups.length,1);const identity=reg.groups[0].id;assert.deepEqual(new Set(reg.groups[0].members),new Set([sourceIds[0],sourceIds[2]]));assert.equal(await art(),before);

@@ -69,3 +69,71 @@ export function preflightCreativeTargets(operations,sourceIds,only){
   if(o.action==="delete")removed.add(o.target);
  }
 }
+
+// SOI-03 v1: measured AABB evidence, never semantic classification or actual occlusion.
+export const SEMANTIC_SPATIAL_VERSION=1;
+const validSpatialId=id=>typeof id==="string"&&/^vf-[\w-]{1,150}$/.test(id);
+function spatialBox(b){
+ if(!b||![b.x,b.y,b.width,b.height].every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)||b.width<0||b.height<0)throw Error("Invalid semantic spatial envelope.");
+ return {x:b.x,y:b.y,width:b.width,height:b.height};
+}
+function rgb(value){
+ if(typeof value!=="string")return null;
+ if(/^#[0-9a-f]{3}$/i.test(value))value="#"+value.slice(1).split("").map(c=>c+c).join("");
+ return /^#[0-9a-f]{6}$/i.test(value)?[1,3,5].map(i=>parseInt(value.slice(i,i+2),16)):null;
+}
+function spatialRecord(r){
+ if(!r||!validSpatialId(r.id)||!Number.isSafeInteger(r.paintIndex)||r.paintIndex<0||r.paintIndex>100000||typeof r.type!=="string"||r.type.length>32||r.owner!==null&&(typeof r.owner!=="string"||!/^soi-[\w-]{1,100}$/.test(r.owner)))throw Error("Invalid semantic spatial source.");
+ return {id:r.id,paintIndex:r.paintIndex,type:r.type,owner:r.owner,bounds:spatialBox(r.bounds),fill:typeof r.fill==="string"?r.fill.slice(0,100):null,material:typeof r.material==="string"?r.material.slice(0,100):null};
+}
+export function semanticSpatialRelation(anchor,other){
+ const a=spatialRecord(anchor),b=spatialRecord(other);
+ if(a.id===b.id||a.paintIndex===b.paintIndex)throw Error("Distinct source regions required.");
+ const x=a.bounds,y=b.bounds,ar=x.width*x.height,br=y.width*y.height;
+ const iw=Math.max(0,Math.min(x.x+x.width,y.x+y.width)-Math.max(x.x,y.x)),ih=Math.max(0,Math.min(x.y+x.height,y.y+y.height)-Math.max(x.y,y.y)),intersection=iw*ih;
+ const dx=Math.max(0,x.x-y.x-y.width,y.x-x.x-x.width),dy=Math.max(0,x.y-y.y-y.height,y.y-x.y-x.height);
+ const gap=Math.hypot(dx,dy),scale=Math.max(1,Math.hypot(x.width,x.height),Math.hypot(y.width,y.height));
+ const ac=rgb(a.fill),bc=rgb(b.fill);
+ const contains=(p,q)=>p.x<=q.x&&p.y<=q.y&&p.x+p.width>=q.x+q.width&&p.y+p.height>=q.y+q.height;
+ return {id:b.id,paintIndex:b.paintIndex,owner:b.owner,relativePaintOrder:b.paintIndex>a.paintIndex?"above":"below",bounds:b.bounds,
+  envelopeOverlap:boundsOverlapFraction(x,y),anchorCoverage:ar?intersection/ar:null,otherCoverage:br?intersection/br:null,
+  envelopeContainment:contains(x,y)?contains(y,x)?"equal":"anchor-contains":contains(y,x)?"other-contains":"none",
+  gap,normalizedGap:gap/scale,centroidOffset:[y.x+y.width/2-x.x-x.width/2,y.y+y.height/2-x.y-x.height/2],
+  areaRatio:Math.max(ar,br)?Math.min(ar,br)/Math.max(ar,br):null,
+  solidColorSimilarity:ac&&bc?1-Math.hypot(...ac.map((v,i)=>v-bc[i]))/Math.hypot(255,255,255):null,
+  sameShapeType:a.type===b.type,sameMaterial:a.material&&b.material?a.material===b.material:null};
+}
+// Bounded O(n log n) anchor query. Ranking is by geometry only, not probability of same object.
+export function analyzeSemanticNeighborhood(records,anchorId,{limit=16}={}){
+ if(!Array.isArray(records)||records.length>4096||!validSpatialId(anchorId)||!Number.isInteger(limit)||limit<1||limit>64)throw Error("Semantic neighborhood budget or anchor invalid.");
+ const sources=records.map(spatialRecord),ids=new Set(sources.map(r=>r.id)),paint=new Set(sources.map(r=>r.paintIndex));
+ if(ids.size!==sources.length||paint.size!==sources.length)throw Error("Duplicate semantic source identity or paint index.");
+ const anchor=sources.find(r=>r.id===anchorId);if(!anchor)throw Error("Select a measurable source region.");
+ const relations=sources.filter(r=>r.id!==anchorId).map(r=>semanticSpatialRelation(anchor,r));
+ relations.sort((a,b)=>a.normalizedGap-b.normalizedGap||b.envelopeOverlap-a.envelopeOverlap||Math.abs(a.paintIndex-anchor.paintIndex)-Math.abs(b.paintIndex-anchor.paintIndex)||a.paintIndex-b.paintIndex);
+ return {version:SEMANTIC_SPATIAL_VERSION,method:"transformed-aabb",anchor,sourceCount:sources.length,relationshipCount:relations.length,complete:relations.length<=limit,neighbors:relations.slice(0,limit)};
+}
+// Browser adapter: inspect source SVG in a connected isolated host. No computed visual or raster claims.
+export function measureSemanticSources(svg,elements,owners=new Map(),materials={}){
+ if(!svg?.isConnected||!Array.isArray(elements)||elements.length>4096)throw Error("Connect source artwork; maximum 4096 regions.");
+ const root=svg.getScreenCTM();if(!root)throw Error("Source coordinate system unavailable.");
+ const arr=m=>[m.a,m.b,m.c,m.d,m.e,m.f],base=inverse(arr(root)),records=[],excluded=[];
+ for(const [paintIndex,el] of elements.entries()){
+  if(!svg.contains(el)||!validSpatialId(el.id))throw Error("Invalid source region.");
+  let fill=null,reason=null;
+  for(let p=el;p;p=p.parentElement){
+   if(p.hasAttribute("data-vf-owner"))reason="generated";
+   if(p.hasAttribute("mask")||p.hasAttribute("clip-path")||p.hasAttribute("filter"))reason=reason||"clipped-masked-filtered";
+   if(p.getAttribute("display")==="none"||["hidden","collapse"].includes(p.getAttribute("visibility"))||Number(p.getAttribute("opacity")??1)<=0)reason=reason||"hidden";
+   if(fill===null&&p.hasAttribute("fill"))fill=p.getAttribute("fill");
+   if(p===svg)break;
+  }
+  if(!reason)try{
+   const matrix=el.getScreenCTM();if(!matrix)throw Error("No transform");
+   const b=transformedBounds(el.getBBox(),multiply(base,arr(matrix)));
+   records.push(spatialRecord({id:el.id,paintIndex,type:el.localName,owner:owners.get(el.id)??null,bounds:b,fill:fill??"#000000",material:materials[el.id]?.type??null}));
+  }catch{reason="unmeasurable";}
+  if(reason)excluded.push({id:el.id,reason});
+ }
+ return {records,excluded};
+}

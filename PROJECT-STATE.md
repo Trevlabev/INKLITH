@@ -92,3 +92,6 @@ SOI-01 quality run 48617725790 failed browser regression: undo/redo clears selec
 
 ## Product website increment 02 — 2026-12-10
 Homepage byte freeze; standalone /start/ and 404 pages, dependency inventory and repeatable static audit. Equivalent source checks passed; provider/browser/Node CLI verification pending. No Lite runtime, release marker, Worker or application changes. See WEBSITE.md.
+
+## SOI-03 candidate — 2026-12-10
+Read-only local spatial evidence in Layers / Artistic objects & roles, shared transformed AABB analysis and bounded neighbor query; synthetic tests and private benchmark diagnostic. Preserves unrelated website changes and existing logical v1/v2. No new dependencies or production release; full browser qualification required.

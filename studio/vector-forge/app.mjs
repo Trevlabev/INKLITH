@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -258,8 +258,33 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function logicalSourceIds(svg){return regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>el.id);}
  function logicalRegistry(svg){return decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR));}
  function writeLogicalRegistry(svg,value){if(value.groups.length)svg.setAttribute(LOGICAL_GROUP_ATTR,encodeLogicalGroups(value));else svg.removeAttribute(LOGICAL_GROUP_ATTR);}
- let logicalProject=null,logicalDisplayKey=null;
+ let logicalProject=null,logicalDisplayKey=null,spatialSnapshot=null;
+ function refreshSemanticSpatial(){
+  $("logical-analyze").disabled=!selected;
+  if(spatialSnapshot&&(spatialSnapshot.svg!==state.svg||spatialSnapshot.effects!==state.effects||spatialSnapshot.id!==selected||spatialSnapshot.project!==state.id)){
+   spatialSnapshot=null;$("logical-spatial-results").replaceChildren();$("logical-spatial-status").textContent="Selection or artwork changed. Analyze again.";
+  }
+ }
+ $("logical-analyze").onclick=()=>{
+  const svg=parse(state.svg),host=node("svg",{width:1,height:1});
+  host.style.cssText="position:fixed;left:-10000px;top:-10000px;visibility:hidden;pointer-events:none";
+  $("logical-spatial-results").replaceChildren();spatialSnapshot=null;
+  host.append(svg);document.body.append(host);
+  try{
+   const owners=new Map(logicalRegistry(svg).groups.flatMap(g=>g.members.map(id=>[id,g.id])));
+   const measured=measureSemanticSources(svg,regions(svg),owners,state.effects);
+   const result=analyzeSemanticNeighborhood(measured.records,selected),names=new Map(regions(svg).map(el=>[el.id,label(el)]));
+   spatialSnapshot={svg:state.svg,effects:state.effects,id:selected,project:state.id};
+   $("logical-spatial-status").textContent="Envelope evidence for "+(names.get(selected)||selected)+" · "+result.sourceCount+" measured, "+measured.excluded.length+" excluded · "+result.neighbors.length+" of "+result.relationshipCount+" neighbors. Not a grouping decision.";
+   for(const item of result.neighbors){
+    const line=document.createElement("div"),name=document.createElement("strong"),details=document.createElement("div");name.textContent=names.get(item.id)||item.id;
+    details.textContent=item.relativePaintOrder+" in paint order · envelope overlap "+Math.round(item.envelopeOverlap*100)+"% · gap "+item.gap.toFixed(2)+" artboard units · "+item.envelopeContainment+(item.solidColorSimilarity===null?" · solid color unavailable":" · RGB similarity "+Math.round(item.solidColorSimilarity*100)+"%")+(item.owner?" · assigned logical member":" · unassigned");
+    details.className="hint";line.append(name,details);$("logical-spatial-results").append(line);
+   }
+  }catch(e){$("logical-spatial-status").textContent=e.message;}finally{host.remove();}
+ };
  function refreshLogicalGroups(svg,preferred){
+  refreshSemanticSpatial();
   const registry=logicalRegistry(svg),picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalGroupRows(registry);
   logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option("— ".repeat(g.depth)+g.name+" · "+g.kind,g.id)));
   picker.value=groups.some(g=>g.id===prior)?prior:"";

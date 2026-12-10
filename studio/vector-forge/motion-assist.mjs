@@ -36,7 +36,7 @@ function availability(){
  for(const id of controls)$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
- $("export-download").disabled=busy||!exportedAnimation;$("export-share").disabled=busy||!exportedAnimation;
+ $("export-download").setAttribute("aria-disabled",String(busy||!exportedAnimation));$("export-share").disabled=busy||!exportedAnimation;
  $("save-package").disabled=busy||!sourcePackage;
  $("perform-arm").disabled=busy||!session||!$("perform-target").value||scene.durationMs<1000||scene.durationMs>30000;
  $("perform-cancel").hidden=!performanceCapture;
@@ -450,7 +450,8 @@ $("save-frame").onclick=()=>{try{stop();const out=document.createElement("canvas
 function saveBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
  $("save-package").onclick=()=>{if(sourcePackage)saveBlob(sourcePackage,filename);};
  $("clip-duration").onchange=()=>{try{commitScene((scene.program?retimeProgram:retimeMotion)(scene,Number($("clip-duration").value)),"Clip duration updated. All movements retimed together.");}catch(e){notice(e.message,true);refresh();}};
- function clearExportResult(){
+ function exportStatus(state,message){const el=$("export-status");el.dataset.state=state;el.textContent=message;}
+function clearExportResult(){
  const old=exportedAnimation;exportedAnimation=null;$("export-result").hidden=true;
  const v=$("export-video-preview");v.pause();v.removeAttribute("src");v.load();$("export-gif-preview").removeAttribute("src");$("export-download").removeAttribute("href");
  if(old)URL.revokeObjectURL(old.url);
@@ -466,6 +467,7 @@ function setExportResult(result,verification){
  $("export-share").hidden=!(typeof navigator.share==="function"&&typeof navigator.canShare==="function");
  $("export-result").hidden=false;
 }
+$("export-download").onclick=e=>{if(busy||!exportedAnimation)e.preventDefault();};
 $("export-share").onclick=async()=>{
  if(!exportedAnimation||busy)return;
  try{const f=new File([exportedAnimation.blob],exportedAnimation.name,{type:exportedAnimation.blob.type});if(!navigator.canShare({files:[f]})){notice("File sharing unavailable for this format. Use Download.",true);return;}await navigator.share({files:[f]});}
@@ -473,15 +475,15 @@ $("export-share").onclick=async()=>{
 };
 $("export-format").onchange=()=>{$("export-fps").disabled=busy||!session||$("export-format").value==="gif";$("video-hint").textContent=$("export-format").value==="gif"?"GIF · 12 fps, maximum 480 px, 256 colors, opaque background.":"Automatic prefers frame-by-frame MP4 when available; compatibility capture needs a visible tab.";};
 $("export-video").onclick=async()=>{
- if(!session||busy||aiPending)return;stop();clearExportResult();busy=true;videoAbort=new AbortController();availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Rendering animation locally. Keep this tab open.");
+ if(!session||busy||aiPending)return;stop();clearExportResult();busy=true;videoAbort=new AbortController();const status=$("export-status");status.dataset.attempt=String(Number(status.dataset.attempt)+1);exportStatus("rendering","Rendering animation locally…");availability();$("cancel-video").hidden=false;$("video-progress").hidden=false;$("video-progress").value=0;notice("Rendering animation locally. Keep this tab open.");
  try{
   const [width,height]=cameraFrameDimensions(scene),background=$("video-background").value;
   const result=await exportMotionAnimation(renderer,{width,height,durationMs:scene.durationMs,background,format:$("export-format").value,edge:Number($("export-size").value),fps:Number($("export-fps").value),signal:videoAbort.signal,onProgress:v=>{$("video-progress").value=v;}});
-  notice("Checking encoded animation…");
+  exportStatus("verifying","Checking encoded animation…");notice("Checking encoded animation…");
   const verification=await verifyExport(result,renderer,scene.durationMs,background,videoAbort.signal);
   $("video-progress").value=1;setExportResult(result,verification);
-  notice("Animation ready. Play the exported file below, then select Download or Share.");
- }catch(e){notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}
+  exportStatus("ready","Animation ready. Preview, then download or share.");notice("Animation ready. Play the exported file below, then select Download or Share.");
+ }catch(e){exportStatus("failed",e.message);notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}
  finally{videoAbort=null;busy=false;$("cancel-video").hidden=true;$("video-progress").hidden=true;availability();$("export-format").onchange();}
 };
 $("cancel-video").onclick=()=>videoAbort?.abort();

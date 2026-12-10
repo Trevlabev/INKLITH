@@ -85,3 +85,6 @@ Static marketing site only: product-specific navigation/footer, mobile disclosur
 
 ## SOI-01 candidate — 2026-12-10
 Logical object registry and editable Layers controls; source SVG paint order preserved by metadata-only editing. Synthetic tests and browser undo/redo evidence gate; independent qualification required. Private evaluation harness contains no corpus or predictions. No release intent.
+
+## SOI-02 candidate — 2026-12-10
+SOI-01 quality run 48617725790 failed browser regression: undo/redo clears selection, test must reselect source before native registration. Correction plus explicit v2 logical hierarchy, v1 compatibility, parent wrap/move, descendant selection and validation; new local oracle hierarchy audit, expanded browser regression. Full qualification required; no production release.

@@ -29,3 +29,7 @@ Canonical Lite 0.41.0 source d0b368d1 passed quality and synchronization (484402
 
 ## 0.42.1 Director input clarity hotfix
 0.42.0 canonical qualification passed (48444526255), production destination run 48444974204 passed. User reported empty vector proposal and ambiguous reference checkboxes. Confirmed exact old message occurs when parsed SVG has no editable drawing regions. Actual failed provider response unavailable; blank canvas reference is a plausible contributor, not a proven cause. Reorganized uploaded image, canvas and portfolio controls; preserved original checkbox consent values, no new uploads or automatic retries. Strengthened new-vector construction prompt and added bounded local transparent-render rejection. Tests simulate reference-only requests and definition-only/transparent responses. Fresh CI and production verification required; no paid generation performed. Version 0.42.1 is a hotfix, direct manipulation moves to a subsequent increment.
+
+
+## 0.42.7 — Motion Intelligence preview
+Implemented optional AI Motion Director on main: scoped metadata by default, optional composite JPEG with explicit opt-in, configured existing provider and auth, bounded strict motion proposal, tentative roles, local candidate preview and explicit apply/discard, one-step undo. Existing local motion remains fully usable offline. No paid generation performed during development. Deployment and authenticated real provider test remain separate qualification steps.

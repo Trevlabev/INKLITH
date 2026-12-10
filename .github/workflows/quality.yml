@@ -238,7 +238,7 @@ jobs:
 
   production-mirror:
     needs: quality
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.release_production == true
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.release_production == true) || (github.event_name == 'push' && github.event.head_commit.message == 'Release INKLITH Lite 0.41.0 [release-production]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:

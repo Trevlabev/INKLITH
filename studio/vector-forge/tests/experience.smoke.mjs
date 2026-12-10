@@ -6,7 +6,7 @@ try{
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<=900});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:200,contentType:"application/json",body:'{}'}));
-  await page.goto("http://127.0.0.1:8765/index.html?experience=1");
+  await page.goto("http://127.0.0.1:8765/index.html");
   await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
   assert.equal(await page.locator(".workspaces").isVisible(),false);
   assert.equal(await page.locator("#studio-inspector").isVisible(),false);

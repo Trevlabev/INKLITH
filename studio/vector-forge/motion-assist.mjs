@@ -481,7 +481,7 @@ $("export-video").onclick=async()=>{
   const verification=await verifyExport(result,renderer,scene.durationMs,background,videoAbort.signal);
   $("video-progress").value=1;setExportResult(result,verification);
   notice("Animation ready. Play the exported file below, then select Download or Share.");
- }catch(e){notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);}
+ }catch(e){notice("Export failed: "+e.message+" No animation was downloaded. Try 480 px, compatibility video or GIF.",true);console.error("Motion export failed",e);}
  finally{videoAbort=null;busy=false;$("cancel-video").hidden=true;$("video-progress").hidden=true;availability();$("export-format").onchange();}
 };
 $("cancel-video").onclick=()=>videoAbort?.abort();

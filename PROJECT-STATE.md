@@ -65,3 +65,5 @@ Prepared direct-preview autoplay, original/candidate comparison, visual-motion d
 
 ## 0.42.16 — Export reliability
 0.42.15 verified deployed (48563056495). Replaced single auto-download capture workflow with local frame-by-frame AVC MP4 when supported, explicit compatibility recorder, animated GIF, actual-file verification and explicit save/share. Full qualification pending; user's exact device and failed file unavailable.
+
+0.42.16 qualification correction: initial browser run 48586806735 failed; production stays at 0.42.15. Local blob CSP correction and independent GIF/video test results committed for requalification. No new paid calls or branches.

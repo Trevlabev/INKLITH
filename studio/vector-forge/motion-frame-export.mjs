@@ -100,7 +100,7 @@ export async function verifyExport(result,renderer,durationMs,background,signal)
     return {status:"warning",message:"GIF opens successfully; this browser cannot independently verify every animation frame. Inspect the preview."};
    }
    video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";
-   await bounded(new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error("Exported video could not be decoded."));video.src=url;video.load();}),8000,"Video decode timed out.",signal);
+   await bounded(new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(Error("Exported video could not be decoded (media error "+(video.error?.code||"unknown")+": "+(video.error?.message||"no detail")+")."));video.src=url;video.load();}),8000,"Video decode timed out.",signal);
    if(video.videoWidth!==result.width||video.videoHeight!==result.height)throw Error("Decoded video dimensions differ.");
    const duration=video.duration;
    if(Number.isFinite(duration)&&Math.abs(duration-durationMs/1000)>Math.max(.25,durationMs/1000*.08))throw Error("Decoded duration differs from requested clip.");

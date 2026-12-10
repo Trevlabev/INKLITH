@@ -201,6 +201,26 @@ try{
  const pngComparison=await direct.evaluate(async bytes=>{const image=await createImageBitmap(new Blob([Uint8Array.from(bytes)],{type:"image/png"})),c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d",{willReadFrequently:true});g.drawImage(image,0,0,128,128);const a=g.getImageData(0,0,128,128).data;g.clearRect(0,0,128,128);g.drawImage(document.getElementById("motion-canvas"),0,0,128,128);const b=g.getImageData(0,0,128,128).data;let bad=0;for(let i=0;i<a.length;i+=4){const x=a[i+3],y=b[i+3];if(Math.abs(x-y)>32||[0,1,2].some(ch=>Math.abs(a[i+ch]*x-b[i+ch]*y)>32*255))bad++;}image.close();return bad/(128*128);},[...aiPng]);
  assert.ok(pngComparison<.02,"PNG and accepted preview should match within raster resampling tolerance");assert.equal(await direct.locator("[data-block-id]").count(),3);await direct.locator("#undo-motion").click();assert.equal(await direct.locator("[data-block-id]").count(),beforeAI);
  await direct.setViewportSize({width:390,height:844});assert.ok(await direct.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ // Form Intelligence: mocked visual request, review, edit, apply, render invariance and persistence.
+ await direct.locator('[data-workspace="relationships"]').click();await direct.locator("#art-intelligence summary").click();
+ const formSeek=()=>direct.locator("#scrub").evaluate(el=>{el.value="250";el.dispatchEvent(new Event("input",{bubbles:true}));});
+ await formSeek();const formNames=await direct.locator("#object option").allTextContents(),formPixels=await mainPixels();
+ let formRequests=0;await direct.route("**/api/ai/form",async route=>{
+  const input=route.request().postDataJSON();formRequests++;
+  assert.equal(input.layers.length,2);assert.match(input.image,/^data:image\/jpeg;base64,/);assert.deepEqual(input.layers.map(o=>o.number),[1,2]);
+  await route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({proposal:{layers:input.layers.map((o,i)=>({id:o.id,subject:"Fixture",component:"Emblem",function:i?"Accent":"Base",role:i?"accent":"structural",note:"Synthetic classification."}))}})});
+ });
+ await direct.locator("#form-analyze").click();await direct.locator("#form-review").waitFor({state:"visible"});assert.equal(formRequests,1);
+ assert.deepEqual(await direct.locator("#object option").allTextContents(),formNames);
+ await direct.locator("#form-rows fieldset").first().locator('input[type="text"]').nth(1).fill("Badge");
+ await direct.locator("#form-apply").click();await direct.locator("#motion-notice").filter({hasText:"Form organization applied"}).waitFor();
+ assert.match(await direct.locator("#object option").first().textContent(),/Fixture \/ Badge — Base/);
+ await formSeek();assert.equal(await mainPixels(),formPixels,"Semantic naming must not alter rendered motion");
+ const formSave=direct.waitForEvent("download");await direct.locator("#save-scene").click();const formDoc=JSON.parse(await readFile(await (await formSave).path(),"utf8"));
+ assert.equal(formDoc.artwork.layers.find(a=>a.id==="layer-00001").family,"Fixture / Badge");
+ assert.equal(formDoc.program.blocks.length,beforeAI);
+ await direct.locator("#undo-motion").click();assert.deepEqual(await direct.locator("#object option").allTextContents(),formNames);
+ await direct.locator("#art-intelligence summary").click();
  // Local guidance is persistent and excludes protected targets from subsequent AI requests.
  await direct.locator('[data-workspace="relationships"]').click();await direct.locator("#art-intelligence summary").click();await direct.locator("#art-target").selectOption("layer-00001");await direct.locator("#art-role").selectOption("typography");await direct.locator("#art-family").fill("Brand");await direct.locator("#art-policy").selectOption("static");await direct.locator("#art-save").click();
  await direct.locator('[data-workspace="direct"]').click();await direct.locator("#motion-ai-image").uncheck();await direct.locator("#motion-ai-generate").click();await direct.locator("#motion-ai-review").waitFor({state:"visible"});assert.equal(aiRequests.length,3);assert.equal(aiRequests[2].objects.length,1);assert.equal(aiRequests[2].objects[0].id,"layer-00002");await direct.locator("#motion-ai-discard").click();

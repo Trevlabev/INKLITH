@@ -57,3 +57,7 @@ Focused navigation over existing controls and an editable artist-drawn route dra
 
 ## 0.42.14 — Director playback correction
 Prepared direct-preview autoplay, original/candidate comparison, visual-motion diagnostic, shared selected scope and actual rendered-pixel regression. User's original project not reproduced; no paid AI. Advance main only after 0.42.13 production qualification; full fresh qualification required.
+
+
+## 0.42.15 — Motion stabilization
+0.42.14 provider-confirmed deployed. Added local no-cost playback diagnostic and main-canvas accept/discard controls; expanded synthetic regression to visual acceptance and decoded export. Feature expansion paused pending artist acceptance. Actual user-artwork and paid-provider verification outstanding. Fresh qualification required.

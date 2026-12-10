@@ -102,3 +102,6 @@ Added /lite/, /motion/, /artwork/, /technology/ as standalone secondary product 
 
 ## SOI-04 candidate — 2026-12-10
 Correct SOI-03 browser test transient class normalization. Local complete-link grouping, explicit review/member exclusion, protected logical ownership, bounded whole/batch scope and one undoable metadata-only transaction. Exploratory private benchmark runner; full qualification required; no production release.
+
+## SOI-04B candidate — 2026-12-10
+SOI-03/04 full qualification passed (48632573866). Optional multi-scale grouping uses distributed cluster support, preserves existing complete-link default, review/undo and paint order. Private benchmark at .70 P 79.83%, R 18.07%, F1 29.47% (exploratory; exact top-level matches unchanged at 30). 23 targeted tests passed; full browser qualification required; no production release.

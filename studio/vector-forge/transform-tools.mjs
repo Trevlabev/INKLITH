@@ -148,7 +148,8 @@ export function semanticAffinity(a,b){
  const score=Math.max(0,Math.min(1,.52*p.envelopeOverlap+.22*proximity+.16*order+.10*color-(p.areaRatio!==null&&p.areaRatio<.015?.12:0)));
  return {score,evidence:{envelopeOverlap:p.envelopeOverlap,normalizedGap:p.normalizedGap,solidColorSimilarity:p.solidColorSimilarity,paintDistance:Math.abs(a.paintIndex-b.paintIndex),areaRatio:p.areaRatio}};
 }
-export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64}={}){
+export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64,method="complete-link"}={}){
+ if(!["complete-link","multi-scale"].includes(method))throw Error("Unknown grouping method.");
  if(!Array.isArray(records)||records.length>512||!Number.isFinite(threshold)||threshold<.55||threshold>.95||!Number.isInteger(maxGroups)||maxGroups<1||maxGroups>64)throw Error("Grouping requires at most 512 measured regions; use a smaller batch.");
  const source=records.map(spatialRecord).sort((a,b)=>a.paintIndex-b.paintIndex);
  if(new Set(source.map(r=>r.id)).size!==source.length||new Set(source.map(r=>r.paintIndex)).size!==source.length)throw Error("Duplicate semantic source identity or paint index.");
@@ -167,6 +168,25 @@ export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64}={}){
   const keep=Math.min(x,y),drop=Math.max(x,y);
   clusters[keep]=[...a,...b].sort((u,v)=>u-v);clusters[drop]=[];for(const k of clusters[keep])owner[k]=keep;
  }
+ // SOI-04B: seed complete-link groups, then bounded average-link assembly.
+ // Require distributed support across both fragments; a single bridge cannot merge them.
+ if(method==="multi-scale"){
+  const scene=bounds(eligible.flatMap(r=>corners(r.bounds))),backdrops=new Set();
+  if(scene&&scene.width>0&&scene.height>0)for(let i=0;i<n;i++){
+   const r=eligible[i],b=r.bounds;
+   if(r.type==="rect"&&i===0&&b.width*b.height>=.90*scene.width*scene.height)backdrops.add(i);
+  }
+  for(let pass=0;pass<2;pass++)for(const {i,j} of edges){
+   const x=owner[i],y=owner[j];if(x===y)continue;
+   const a=clusters[x],b=clusters[y];if(a.length+b.length>32||a.some(k=>backdrops.has(k))||b.some(k=>backdrops.has(k)))continue;
+   let sum=0,min=1,as=0,bs=0;const supported=new Set();
+   for(const u of a){let best=0;for(const v of b){const score=matrix[u*n+v];sum+=score;min=Math.min(min,score);best=Math.max(best,score);if(score>=threshold-.15)supported.add(v);}if(best>=threshold-.15)as++;}
+   bs=supported.size;
+   if(sum/(a.length*b.length)<threshold-.21||min<.18||as/a.length<.6||bs/b.length<.6)continue;
+   const keep=Math.min(x,y),drop=Math.max(x,y);
+   clusters[keep]=[...a,...b].sort((u,v)=>u-v);clusters[drop]=[];for(const k of clusters[keep])owner[k]=keep;
+  }
+ }
  const groups=[];
  for(const indices of clusters.filter(c=>c.length>1)){
   let min=1,external=0;const set=new Set(indices);
@@ -176,5 +196,5 @@ export function proposeSemanticGroups(records,{threshold=.70,maxGroups=64}={}){
  }
  groups.sort((a,b)=>Number(a.ambiguous)-Number(b.ambiguous)||b.minimumAffinity-a.minimumAffinity||a.firstPaintIndex-b.firstPaintIndex);
  const proposals=groups.slice(0,maxGroups),included=new Set(proposals.flatMap(g=>g.members));
- return {version:SEMANTIC_GROUPING_VERSION,method:"complete-link-aabb-affinity",threshold,sourceCount:source.length,eligibleCount:n,protectedCount:source.filter(r=>r.owner!==null).length,degenerateCount:source.filter(r=>r.owner===null&&(r.bounds.width===0||r.bounds.height===0)).length,omittedGroups:groups.length-proposals.length,proposals,unassigned:eligible.filter(r=>!included.has(r.id)).map(r=>r.id)};
+ return {version:SEMANTIC_GROUPING_VERSION,method:method==="multi-scale"?"multi-scale-aabb-affinity":"complete-link-aabb-affinity",threshold,sourceCount:source.length,eligibleCount:n,protectedCount:source.filter(r=>r.owner!==null).length,degenerateCount:source.filter(r=>r.owner===null&&(r.bounds.width===0||r.bounds.height===0)).length,omittedGroups:groups.length-proposals.length,proposals,unassigned:eligible.filter(r=>!included.has(r.id)).map(r=>r.id)};
 }

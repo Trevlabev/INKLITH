@@ -72,6 +72,11 @@ try{
    await page.locator("#logical-proposals fieldset").first().getByRole("checkbox",{name:"Accept candidate",exact:true}).check();await click("#logical-proposal-apply");assert.equal((await registry()).groups.length,1);assert.equal(await art(),before);
    await click("#undo");assert.equal((await registry()).groups.length,0);assert.equal(await art(),before);
    await click("#logical-propose");assert.ok(await page.locator("#logical-proposals fieldset").count()>0);await click("#logical-proposal-discard");assert.equal(await page.locator("#logical-proposals fieldset").count(),0);assert.equal((await registry()).groups.length,0);
+   assert.equal(await page.locator("#logical-proposal-method").inputValue(),"complete-link");
+   await click("#logical-propose");await page.locator("#logical-proposal-method").selectOption("multi-scale");assert.equal(await page.locator("#logical-proposals fieldset").count(),0);assert.equal(await page.locator("#logical-proposal-apply").isDisabled(),true);
+   await click("#logical-propose");assert.match(await page.locator("#logical-proposal-status").textContent(),/Experimental multi-scale/);assert.ok(await page.locator("#logical-proposals fieldset").count()>0);assert.equal(await art(),before);assert.equal((await registry()).groups.length,0);
+   await page.locator("#logical-proposals fieldset").first().getByRole("checkbox",{name:"Accept candidate",exact:true}).check();await click("#logical-proposal-apply");assert.equal((await registry()).groups.length,1);assert.equal(await art(),before);await click("#undo");assert.equal((await registry()).groups.length,0);assert.equal(await art(),before);
+   await page.locator("#logical-proposal-method").selectOption("complete-link");
    await click("#layer-clear-batch");
    for(const part of ["SOI face base","SOI face highlight"])await page.getByRole("checkbox",{name:"Include "+part+" in batch",exact:true}).check();
    await page.locator("#logical-name").fill("Face");await page.locator("#logical-kind").selectOption("anatomy");await click("#logical-create");

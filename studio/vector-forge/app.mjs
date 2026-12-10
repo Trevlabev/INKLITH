@@ -281,11 +281,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const indices=new Map(elements.map((el,i)=>[el.id,i]));
    const measured=measureSemanticSources(svg,available,owners,state.effects);
    const records=measured.records.map(r=>({...r,paintIndex:indices.get(r.id)}));
-   const result=proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value)});
+   const result=proposeSemanticGroups(records,{threshold:Number($("logical-proposal-threshold").value),method:$("logical-proposal-method").value});
    const names=new Map(available.map(el=>[el.id,label(el)]));
    const rows=result.proposals.map((p,i)=>{
     const box=document.createElement("fieldset"),legend=document.createElement("legend"),choose=document.createElement("input"),pick=document.createElement("label"),title=document.createElement("input"),detail=document.createElement("p");
-    legend.textContent="Candidate "+(i+1)+(p.ambiguous?" · competing relationship":"");
+    legend.textContent="Candidate "+(i+1)+(p.minimumAffinity<result.threshold?" · expanded fragment":"")+(p.ambiguous?" · competing relationship":"");
     choose.type="checkbox";pick.append(choose,document.createTextNode(" Accept candidate"));box.append(legend,pick);
     title.type="text";title.maxLength=80;title.value="Semantic object "+(i+1);title.setAttribute("aria-label","Candidate "+(i+1)+" name");box.append(title);
     detail.className="hint";detail.textContent=p.members.length+" regions · minimum affinity "+p.minimumAffinity.toFixed(2)+" · competing affinity "+p.competingAffinity.toFixed(2);box.append(detail);
@@ -295,10 +295,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     choose.onchange=update;return {choose,title,members};
    });
    groupingSnapshot={project:state.id,svg:state.svg,effects:state.effects,result,rows,available:records.filter(r=>r.owner===null).map(r=>r.id)};
-   $("logical-proposal-status").textContent=result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Review each candidate.";
+   $("logical-proposal-status").textContent=(result.method==="multi-scale-aabb-affinity"?"Experimental multi-scale · ":"Conservative complete-link · ")+result.proposals.length+" candidate groups · "+result.unassigned.length+" measurable unassigned · "+result.protectedCount+" existing members protected · "+measured.excluded.length+" excluded · "+result.degenerateCount+" degenerate · "+result.omittedGroups+" groups omitted by limit. Affinity is not probability. Review each candidate.";
    $("logical-proposal-discard").disabled=false;
   }catch(e){clearGrouping(e.message);}finally{host.remove();}
  };
+ for(const id of ["logical-proposal-method","logical-proposal-scope","logical-proposal-threshold"])$(id).onchange=()=>{if(groupingSnapshot)clearGrouping("Grouping settings changed. Generate fresh proposals.");};
  $("logical-proposal-discard").onclick=()=>clearGrouping("Proposals discarded; no changes applied.");
  $("logical-proposal-apply").onclick=()=>{
   try{

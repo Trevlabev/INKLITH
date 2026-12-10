@@ -65,7 +65,7 @@ try{
  await editor.locator("#undo-motion").click();assert.equal(await editor.locator("#key-list button").count(),1);
  await editor.locator("#redo-motion").click();assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.locator("#start").click();assert.equal(await editor.locator("#scrub").inputValue(),"0");
- await editor.locator("#play").click();await editor.waitForFunction(()=>Number(document.getElementById("scrub").value)>40);await editor.locator("#play").click();
+ await editor.locator("#play").click();let advanced=false;for(let attempt=0;attempt<100;attempt++){if(Number(await editor.locator("#scrub").inputValue())>40){advanced=true;break;}await new Promise(resolve=>setTimeout(resolve,25));}assert.ok(advanced,"Playback must advance within the bounded polling window");await editor.locator("#play").click();
  const saved=editor.waitForEvent("download");await editor.locator("#save-scene").click();const sidecar=await readFile(await (await saved).path());
  assert.equal(JSON.parse(sidecar.toString()).tracks[0].keys.length,2);
  await editor.locator("#scene-file").setInputFiles({name:"fixture.motion.json",mimeType:"application/json",buffer:sidecar});

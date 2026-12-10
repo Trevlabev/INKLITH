@@ -23,3 +23,5 @@ Staging Lite v0.40.5 candidate, independent canonical development repository. Ve
 
 ## Current baseline update — 2026-12-09
 Canonical Lite 0.41.0 source d0b368d1 passed quality and synchronization (48440283534); destination mirror 17f4dd5c provider-confirmed deployed (48440799326), authenticated browser unverified. Canvas-first default and Classic fallback. Main-first release cadence approved. 0.42.0 Motion Assist candidate reconciles PR #4; local registered ZIP import, scene playback, six property tracks, keyframe editing, undo/redo and matching sidecar save/reopen. Prior preview verified; editor regression fixture fixed, fresh CI required. Existing flagship remains separate. No paid generation or direct deploy.
+
+0.42.0 qualification retry: run 48443015193 failed in the browser test helper (strict CSP disallows eval); preceding editor keyframe/render/history assertions and existing workspace suites passed. Production mirror was skipped, 0.41.0 remains deployed. Replaced eval-based polling with bounded locator reads; no application security change. Re-release same unreleased candidate version, pending fresh quality and production verification.

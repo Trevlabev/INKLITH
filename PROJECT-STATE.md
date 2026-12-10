@@ -95,3 +95,7 @@ Homepage byte freeze; standalone /start/ and 404 pages, dependency inventory and
 
 ## SOI-03 candidate — 2026-12-10
 Read-only local spatial evidence in Layers / Artistic objects & roles, shared transformed AABB analysis and bounded neighbor query; synthetic tests and private benchmark diagnostic. Preserves unrelated website changes and existing logical v1/v2. No new dependencies or production release; full browser qualification required.
+
+
+## Website increment 03 — 2026-12-10
+Added /lite/, /motion/, /artwork/, /technology/ as standalone secondary product pages. Original authorized Lite link, existing Prism/Revenant composition/group/motion exhibit, and engineering evidence retained. No new application deployment, release marker, AI requests or authentication changes. Static route and script syntax checks passed; browser and external media availability pending. Protected homepage unchanged. Links through /start/. Forward-revert website-only increment to roll back.

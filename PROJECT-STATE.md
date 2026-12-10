@@ -49,3 +49,7 @@ Implemented optional AI Motion Director on main: scoped metadata by default, opt
 
 ## 0.42.12 — Motion Studio workspaces and routes
 Focused navigation over existing controls and an editable artist-drawn route draft compiled into paired position tracks. No new format or paid calls; existing camera and relationship engine retained. Prior production gate required, new qualification pending.
+
+
+## 0.42.13 — Behavioral Director
+0.42.12 deployed, provider confirmed. Extended optional AI proposal for additive links/springs, coordinated routes and camera/depth; same validated engine, explicit permissions, whole-candidate review and atomic undo. Full qualification pending; no paid generation.

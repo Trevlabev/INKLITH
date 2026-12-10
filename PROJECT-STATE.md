@@ -37,3 +37,7 @@ Implemented optional AI Motion Director on main: scoped metadata by default, opt
 
 ## 0.42.9 — Cinematic camera
 0.42.8 deployed (48498300521). Added independent camera/framing and translation-only depth simulation, scene v4 persistence, output framing for PNG/video, no new AI calls, no artwork modification. Full release qualification pending; component linkage remains next.
+
+
+## 0.42.10 — Linked component movement
+0.42.9 verified deployed (48499941346). Implemented persistent sibling-layer attachment, follow, delayed follow, mirrored translation and orbit, approved-family linking and protection propagation. Scene v5, earlier versions readable. AI receives scoped read-only relationships. Full qualification pending; no paid generation, original artwork unchanged.

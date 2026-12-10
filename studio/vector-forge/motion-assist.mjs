@@ -30,7 +30,8 @@ const serialize=()=>JSON.stringify(scene);
 const dirty=()=>!!scene&&serialize()!==saved;
 const askReplace=()=>!dirty()||confirm("Discard unsaved motion edits? Your artwork ZIP is unchanged.");
 function availability(){
- for(const id of controls)$(id).disabled=busy||!session;
+ for(const b of document.querySelectorAll("#motion-workspaces button"))b.disabled=busy;
+ for(const id of controls$(id).disabled=busy||!session;
  $("export-video").disabled=busy||!session||!videoFormat()||scene.durationMs<1000||scene.durationMs>30000;
  $("save-package").disabled=busy||!sourcePackage;
  $("perform-arm").disabled=busy||!session||!$("perform-target").value||scene.durationMs<1000||scene.durationMs>30000;

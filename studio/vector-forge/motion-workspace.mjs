@@ -26,7 +26,7 @@ export function mountMotionWorkspace(root=document){
   for(const b of buttons){b.setAttribute("aria-pressed",String(b.dataset.workspace===id));if(b.dataset.workspace===id&&focus)b.focus();}
   aside.dataset.workspace=id;updateTimeline();
  }
- for(const b of buttons)b.addEventListener("click",()=>activate(b.dataset.workspace));
+ for(const b of buttons)b.addEventListener("click",()=>{if(!b.disabled)activate(b.dataset.workspace);});
  advanced.addEventListener("toggle",updateTimeline);
  activate(current);
  return {activate,get current(){return current;}};

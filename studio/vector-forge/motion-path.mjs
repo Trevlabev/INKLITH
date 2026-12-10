@@ -14,8 +14,8 @@ export function routeWaypoints(raw,count=16){
 }
 export function routeSamples(raw,durationMs,closed=false){
  check(Array.isArray(raw)&&raw.length>=2&&raw.length<=ROUTE_LIMIT&&raw.every(valid)&&Number.isInteger(durationMs)&&durationMs>=1000&&durationMs<=30000&&typeof closed==="boolean","Invalid route or clip duration.");
- const points=raw.map(p=>({x:p.x,y:p.y}));if(closed&&Math.hypot(points.at(-1).x-points[0].x,points.at(-1).y-points[0].y)>1e-6)points.push({...points[0]});
- const clean=points.filter((p,i)=>i===0||Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y)>1e-6);
+ const points=raw.map(p=>({x:p.x,y:p.y}));if(closed&&(points.at(-1).x!==points[0].x||points.at(-1).y!==points[0].y))points.push({...points[0]});
+ const clean=points.filter((p,i)=>i===0||p.x!==points[i-1].x||p.y!==points[i-1].y);
  const distances=[0];for(let i=1;i<clean.length;i++)distances.push(distances.at(-1)+Math.hypot(clean[i].x-clean[i-1].x,clean[i].y-clean[i-1].y));
  const total=distances.at(-1);check(total>1e-6,"Route has no movement.");
  const samples=clean.map((p,i)=>({...p,ms:Math.round(durationMs*distances[i]/total)}));

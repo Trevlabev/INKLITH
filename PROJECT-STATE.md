@@ -82,3 +82,6 @@ IK-BUG-001 and 687c973 passed canonical quality (48595900586, 48597129386); mirr
 
 ## Product website shell — 2026-12-10
 Static marketing site only: product-specific navigation/footer, mobile disclosure menu, local shell CSS and Open Graph URL; original exhibits, arrival scripts and private Lite destination preserved. Static checks passed; Cloudflare/browser verification pending. See WEBSITE.md. No production Lite release or app changes.
+
+## SOI-01 candidate — 2026-12-10
+Logical object registry and editable Layers controls; source SVG paint order preserved by metadata-only editing. Synthetic tests and browser undo/redo evidence gate; independent qualification required. Private evaluation harness contains no corpus or predictions. No release intent.

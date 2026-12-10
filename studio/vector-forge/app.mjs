@@ -18,7 +18,7 @@ import {combineMasks,offsetMask,maskRGBA,taperedContour} from "./geometry-study.
 import {precisionOperand,precisionGeometry,shapePath} from "./precision-geometry.mjs";
 import {readPlanarGuides,planarArtboardPath,ellipticalArtboardPath,completionPixelDelta} from "./planar-completion.mjs";
 import {revisionRect,compositeRevision,verifyProtectedPixels} from "./image-revision-region.mjs";
-import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations} from "./artistic-scene.mjs";
+import {OBJECT_KINDS,ART_ROLES,validateComponentScope,assertComponentOperations,LOGICAL_GROUP_ATTR,decodeLogicalGroups,encodeLogicalGroups,reconcileLogicalGroups,changeLogicalGroup} from "./artistic-scene.mjs";
 import {planSceneMaterial} from "./scene-material.mjs";
 import {physicalSize,printTiles,pixelMetrics,referencePixels,makePrintPDF,gapMetrics,colorMask} from "./production.mjs";
 import {createBrushSession,brushSettings,brushPreset} from "./brush.mjs";
@@ -43,7 +43,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg", XMLNS="http://www.w3.org/2000/xmlns/", MAX=3000000;
  const tags=new Set("svg g defs title desc path rect circle ellipse line polyline polygon linearGradient radialGradient stop clipPath mask pattern image".split(" "));
  const shapes="path,rect,circle,ellipse,line,polyline,polygon";
- const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity paint-order opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster data-vf-object-kind data-vf-art-role".split(" "));
+ const attrs=new Set("id version viewBox width height x y x1 x2 y1 y2 cx cy r rx ry fx fy fr d points transform fill fill-opacity fill-rule stroke stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset stroke-opacity paint-order opacity display visibility clip-path clip-rule clipPathUnits mask maskUnits maskContentUnits gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform preserveAspectRatio vector-effect shape-rendering color href data-vf-label data-vf-owner data-vf-sculpt data-vf-family data-vf-role data-vf-raster data-vf-object-kind data-vf-art-role data-vf-logical-groups".split(" "));
  // Non-rendering metadata from SVG authoring tools and model proposals is safe to discard.
  // Match only unnamespaced, explicitly listed attributes; never relax the rendering allowlist.
  const discardMetadata=new Set(["role","aria-label","aria-labelledby","aria-describedby","aria-hidden","aria-description","aria-roledescription","aria-details","aria-live","aria-atomic","aria-busy"]);
@@ -73,6 +73,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     if(attr.namespaceURI===XMLNS)continue;
     if(!attr.namespaceURI&&discardMetadata.has(k)){el.removeAttributeNode(attr);continue;}
     if(attr.namespaceURI&&attr.namespaceURI!=="http://www.w3.org/1999/xlink"||!attrs.has(k))throw Error(`Unsupported attribute: ${attr.name}. Export plain SVG, not CSS or scripts.`);
+    if(k===LOGICAL_GROUP_ATTR){if(el!==svg||attr.namespaceURI)throw Error("Logical objects belong only to the SVG root.");decodeLogicalGroups(v);continue;}
     if(k==="id"){if(!/^[A-Za-z_][\w:.-]*$/.test(v)||ids.has(v))throw Error("Invalid or duplicate SVG ID.");ids.set(v,remap||!v.startsWith("vf-")?uid():v);}
     else if(k==="href"){if(el.localName==="image"){if(attr.namespaceURI)throw Error("Raster image references must use plain href.");pngDimensions(v);continue;}if(!/^#[A-Za-z_][\w:.-]*$/.test(v))throw Error("Only local SVG references are allowed.");refs.push([el,attr,v.slice(1),false]);}
     else if(/^url\(/i.test(v)){const m=v.match(/^url\(#([A-Za-z_][\w:.-]*)\)$/);if(!m||!["fill","stroke","clip-path","mask"].includes(k))throw Error("External or unsupported SVG reference.");refs.push([el,attr,m[1],true]);}
@@ -101,6 +102,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const vb=parseViewBox(svg.getAttribute("viewBox"));svg.setAttribute("width",vb[2]);svg.setAttribute("height",vb[3]);
   for(const el of regions(svg)){if(!el.id)el.id=uid();}
   for(const el of svg.querySelectorAll("g[data-vf-object-kind]"))if(!el.id)el.id=uid();
+   if(svg.hasAttribute(LOGICAL_GROUP_ATTR))writeLogicalRegistry(svg,reconcileLogicalGroups(decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR)),logicalSourceIds(svg),ids));
   return svg;
  }
  function fresh(svg=blank,name="Untitled study"){return {version:1,id:uid(),name,svg:serial(parse(svg)),effects:{}};}
@@ -231,6 +233,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence,session=documentSession;if(!session||session.id!==snapshot.id)return;const capture=documentCapture(snapshot,session);capture.catch(()=>{});$("save-state").textContent="Saving unified project…";
   draftQueue=draftQueue.catch(()=>{}).then(async()=>{try{const doc=await capture;await writeLocalDocument(await db(),doc);if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
  function commit(next,select=selected){
+  if(next.svg!==state.svg&&next.svg.includes(LOGICAL_GROUP_ATTR))next={...next,svg:serial(parse(next.svg))};
   history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];const prior=state.id;state=next;selected=select;if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}render();saveDraft();
  }
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
@@ -251,6 +254,36 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   target.replaceChildren(frag);if($("layer-count"))$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
 
+ // Logical objects are metadata, not SVG containers.
+ function logicalSourceIds(svg){return regions(svg).filter(el=>!el.closest("[data-vf-owner]")).map(el=>el.id);}
+ function logicalRegistry(svg){return decodeLogicalGroups(svg.getAttribute(LOGICAL_GROUP_ATTR));}
+ function writeLogicalRegistry(svg,value){if(value.groups.length)svg.setAttribute(LOGICAL_GROUP_ATTR,encodeLogicalGroups(value));else svg.removeAttribute(LOGICAL_GROUP_ATTR);}
+ let logicalProject=null,logicalDisplayKey=null;
+ function refreshLogicalGroups(svg,preferred){
+  const picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalRegistry(svg).groups;
+  logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option(g.name+" · "+g.kind,g.id)));
+  picker.value=groups.some(g=>g.id===prior)?prior:"";
+  const group=groups.find(g=>g.id===picker.value),key=group?JSON.stringify([state.id,group.id,group.name,group.kind]):null;
+  $("logical-status").textContent=group?group.members.length+" source regions · paint order unchanged"+(group.members.length>48?" · showing first 48":""):groups.length+" logical objects · use Layers batch selection to create one.";
+  $("logical-members").replaceChildren(...(group?.members||[]).slice(0,48).map(id=>{const item=document.createElement("div"),el=lookup(svg,id);item.textContent=el?label(el):id;return item;}));
+  for(const id of ["logical-update","logical-replace","logical-delete","logical-select"])$(id).disabled=!group;
+  if(group&&(preferred!==undefined||logicalDisplayKey!==key)){$("logical-name").value=group.name;$("logical-kind").value=group.kind;}logicalDisplayKey=key;
+ }
+ function logicalAction(action,replaceMembers=false){
+  try{
+   const svg=parse(state.svg),registry=logicalRegistry(svg),id=action==="create"?"soi-"+uid().slice(3):$("logical-group").value,current=registry.groups.find(g=>g.id===id);
+   const members=action==="create"||replaceMembers?(layerSet.size?[...layerSet]:selected?[selected]:[]):current?.members;
+   const value=changeLogicalGroup(registry,{action,id,name:$("logical-name").value,kind:$("logical-kind").value,members},logicalSourceIds(svg));
+   writeLogicalRegistry(svg,value);commit({...state,svg:serial(svg)},selected);refreshLogicalGroups(parse(state.svg),action==="delete"?"":id);
+   status("Logical object "+(action==="delete"?"removed":action==="create"?"created":"updated")+"; drawing order unchanged.");
+  }catch(e){$("logical-status").textContent=e.message;status(e.message);}
+ }
+ $("logical-group").onchange=()=>refreshLogicalGroups(parse(state.svg),$("logical-group").value);
+ $("logical-create").onclick=()=>logicalAction("create");
+ $("logical-update").onclick=()=>logicalAction("update");
+ $("logical-replace").onclick=()=>logicalAction("update",true);
+ $("logical-delete").onclick=()=>logicalAction("delete");
+ $("logical-select").onclick=()=>{try{const svg=parse(state.svg),group=logicalRegistry(svg).groups.find(g=>g.id===$("logical-group").value);if(!group)throw Error("Choose a logical object.");layerSet.clear();for(const id of group.members)layerSet.add(id);select(group.members[0]);drawTransforms();status(group.members.length+" logical member regions selected.");}catch(e){status(e.message);}};
  // Explicit semantic roles on native SVG objects; all mutations go through normal undo/autosave.
  function artisticObjects(svg){return [...svg.querySelectorAll("[data-vf-object-kind]")].filter(el=>el.id&&!el.closest("defs,clipPath,mask,pattern,[data-vf-owner]")&&(el.localName==="g"||regions(svg).includes(el)));}
  function artisticMembers(svg,object){
@@ -343,7 +376,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
   $("geometry-controls").hidden=!el;
   $("name").value=state.name;$("project-heading").textContent=state.name;
-  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);refreshArtisticScene(svg);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
+  $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);refreshArtisticScene(svg);refreshLogicalGroups(svg);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
    for(const k of ["fill","stroke"]){const v=el.getAttribute(k)||(k==="fill"?"#000000":"none");$(k+"-value").value=v;if(/^#[\da-f]{6}$/i.test(v))$(k+"-color").value=v;}
    $("stroke-width").value=el.getAttribute("stroke-width")||0;$("opacity").value=Number(el.getAttribute("opacity")??1)*100;

@@ -88,3 +88,7 @@ Logical object registry and editable Layers controls; source SVG paint order pre
 
 ## SOI-02 candidate — 2026-12-10
 SOI-01 quality run 48617725790 failed browser regression: undo/redo clears selection, test must reselect source before native registration. Correction plus explicit v2 logical hierarchy, v1 compatibility, parent wrap/move, descendant selection and validation; new local oracle hierarchy audit, expanded browser regression. Full qualification required; no production release.
+
+
+## Product website increment 02 — 2026-12-10
+Homepage byte freeze; standalone /start/ and 404 pages, dependency inventory and repeatable static audit. Equivalent source checks passed; provider/browser/Node CLI verification pending. No Lite runtime, release marker, Worker or application changes. See WEBSITE.md.

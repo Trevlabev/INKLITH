@@ -135,6 +135,13 @@ try{
  await editor.locator("#motion-notice").filter({hasText:"Motion scene restored"}).waitFor();
  assert.equal(await editor.locator("#key-list button").count(),2);
  await assertLivePlayback("Reopened motion scene");
+ const dirtyBeforeDiagnostic=await editor.locator("#dirty-state").textContent();
+ await editor.locator("#motion-diagnose-playback").click();
+ await editor.locator('#motion-playback-status[data-state="moving"]').waitFor({timeout:8000});
+ assert.match(await editor.locator("#motion-playback-status").textContent(),/displayed canvas pixels changed/);
+ if(await editor.locator("#play").textContent()==="Pause")await editor.locator("#play").click();
+ assert.equal(await editor.locator("#dirty-state").textContent(),dirtyBeforeDiagnostic,"Playback diagnostic must not modify saved animation");
+ assert.equal(await editor.locator("#key-list button").count(),2);
  await editor.setViewportSize({width:390,height:844});
  assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Phone editor must not overflow horizontally");
  await editor.locator("#clip-duration").selectOption("2000");assert.equal(await editor.locator("#scrub").getAttribute("max"),"2000");
@@ -267,6 +274,11 @@ try{
  await direct.close();
  const stationary=await context.newPage();stationary.on("dialog",d=>d.dismiss());const stationErrors=[];stationary.on("pageerror",e=>stationErrors.push(e.message));await stationary.goto("http://127.0.0.1:8765/motion-assist.html");
  await stationary.locator("#package-file").setInputFiles({name:"fixture.zip",mimeType:"application/zip",buffer:originalBytes});await stationary.locator("#motion-notice").filter({hasText:"Artwork verified against master"}).waitFor();
+ await stationary.locator("#motion-diagnose-playback").click();
+ await stationary.locator('#motion-playback-status[data-state="static"]').waitFor({timeout:10000});
+ assert.match(await stationary.locator("#motion-playback-status").textContent(),/No visible motion detected/);
+ if(await stationary.locator("#play").textContent()==="Pause")await stationary.locator("#play").click();
+ assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");
  await stationary.route("**/api/ai/motion",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({model:"mock-still",proposal:{summary:"Still camera",roles:[],blocks:[],links:[],paths:[],camera:{frame:"source",move:"still",strength:0,direction:"right",focus:"center",depth:[]}}})}));
  await stationary.locator(".behavior-options summary").click();await stationary.locator("#motion-ai-camera").check();await stationary.locator("#motion-ai-brief").fill("Animate this");await stationary.locator("#motion-ai-generate").click();await stationary.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await stationary.locator("#motion-ai-diagnostic").textContent(),/No visible motion detected/);await stationary.locator("#proposal-apply-main").click();assert.equal(await stationary.locator("#motion-ai-review").isVisible(),true);await stationary.locator("#proposal-discard-main").click();assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");assert.deepEqual(stationErrors,[]);await stationary.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");

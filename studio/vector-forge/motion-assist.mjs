@@ -17,11 +17,13 @@ import {LINK_MODES,setLink,removeLink,linkFamily} from "./motion-links.mjs";
 import {performanceTarget,canvasPoint,gesturePosition,recordPerformance} from "./motion-performance.mjs";
 import {routeWaypoints,applyRoute,readRoute} from "./motion-path.mjs";
 import {mountMotionWorkspace} from "./motion-workspace.mjs";
+import {mountTransformWorkspace} from "./motion-transform-workspace.mjs";
 import {auditRenderedMotion,auditTimes,changedPixels} from "./motion-visibility.mjs";
 import {ENTRANCES,MOVEMENTS,EXITS,PACING,compositionPlan,composeMotion} from "./motion-composer.mjs";
 const $=id=>document.getElementById(id),canvas=$("motion-canvas");
 let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
 const workspace=mountMotionWorkspace();
+const transformWorkspace=mountTransformWorkspace({currentFile:()=>sourcePackage});
 let session=null,history=null,scene=null,renderer=null,compiled=null,clock=null,raf=0,busy=false,filename="",saved="",position=0,activeObject="",activeChannel="x";
 let selectedBlock=null,loadedRecipe=null,aiPending=null,aiAbort=null,artTarget="";
 const controls=["motion-diagnose-playback","motion-test-local","motion-ai-links","motion-ai-paths","motion-ai-camera","route-draw","route-load","perform-target","perform-smooth","perform-arm","spring-weight","spring-damping","link-follower","link-leader","link-mode","link-delay","link-direction","link-apply","link-remove","link-family","camera-frame","camera-move","camera-strength","camera-direction","camera-focus","camera-apply","camera-reset","camera-depth-target","camera-depth","camera-depth-apply","art-target","art-role","art-policy","art-family","art-use-suggestion","art-save","art-pivot","art-set-pivot","motion-ai-brief","motion-ai-scope","motion-ai-style","motion-ai-image","motion-ai-generate","motion-recipe","apply-recipe","save-recipe","load-recipe","block-personality","block-duplicate","block-preview","block-target","block-effect","block-start","block-length","block-direction","block-repeat","block-strength","block-add","block-update","block-delete","block-deselect","composer-target","compose-in","compose-mid","compose-out","compose-pace","compose-repeat","compose-direction","compose-stagger","compose-apply","save-package","clip-duration","video-background","export-format","export-size","export-fps","export-video","preset-target","preset-strength","clear-motion","toggle-layer","hide-white-fields","save-frame","scene-file","save-scene","start","play","end","loop","scrub","object","channel","key-time","key-value","ease","set-key","delete-key","undo-motion","redo-motion"];
@@ -172,7 +174,7 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial();install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice("Artwork verified against master. "+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
  return true;
  }catch(e){candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}

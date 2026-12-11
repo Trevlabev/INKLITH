@@ -281,6 +281,25 @@ try{
  assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");
  await stationary.route("**/api/ai/motion",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({model:"mock-still",proposal:{summary:"Still camera",roles:[],blocks:[],links:[],paths:[],camera:{frame:"source",move:"still",strength:0,direction:"right",focus:"center",depth:[]}}})}));
  await stationary.locator(".behavior-options summary").click();await stationary.locator("#motion-ai-camera").check();await stationary.locator("#motion-ai-brief").fill("Animate this");await stationary.locator("#motion-ai-generate").click();await stationary.locator("#motion-ai-review").waitFor({state:"visible"});assert.match(await stationary.locator("#motion-ai-diagnostic").textContent(),/No visible motion detected/);await stationary.locator("#proposal-apply-main").click();assert.equal(await stationary.locator("#motion-ai-review").isVisible(),true);await stationary.locator("#proposal-discard-main").click();assert.equal(await stationary.locator("#dirty-state").textContent(),"Local motion scene");assert.deepEqual(stationErrors,[]);await stationary.close();
+ // Dual-artwork Transform: use the existing verified fixture twice, exchange its two components.
+ const transform=await context.newPage();transform.on("dialog",d=>d.accept());const transformErrors=[];transform.on("pageerror",e=>transformErrors.push(e.message));await transform.goto("http://127.0.0.1:8765/motion-assist.html");
+ await transform.locator('[data-workspace="transform"]').click();
+ await transform.locator("#transform-source-file").setInputFiles({name:"source.zip",mimeType:"application/zip",buffer:originalBytes});
+ await transform.locator("#transform-source-layers input").first().waitFor();
+ await transform.locator("#transform-target-file").setInputFiles({name:"target.zip",mimeType:"application/zip",buffer:originalBytes});
+ await transform.locator("#transform-target-layers input").first().waitFor();
+ await transform.locator("#transform-source-layers input").first().check();await transform.locator("#transform-target-layers input").nth(1).check();
+ await transform.locator("#transform-add").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ const startTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());
+ await transform.locator("#transform-scrub").fill("1500");
+ const midTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(midTransform,startTransform);
+ await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);
+ const savedTransform=transform.waitForEvent("download");await transform.locator("#transform-save").click();const transformBytes=await readFile(await (await savedTransform).path());
+ assert.equal(JSON.parse(transformBytes.toString()).format,"inklith.motion-transform");
+ await transform.locator("#transform-open-plan").setInputFiles({name:"transform.json",mimeType:"application/json",buffer:transformBytes});
+ await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ await transform.locator('[data-workspace="direct"]').click();assert.equal(await transform.locator("#transform-preview").isVisible(),false);
+ assert.deepEqual(transformErrors,[]);await transform.close();
  console.log("Motion Assist editor PASS: local ZIP, keyframe editing, rendered pixels, undo/redo, playback, sidecar reopen and phone width.");
  assert.deepEqual(errors,[]);console.log("Motion export browser PASS: actual ZIP download, CRCs, cropped PNG bounds, registered offsets, SVGs, exact reassembly and invalid range refusal.");
 }finally{await browser.close();}

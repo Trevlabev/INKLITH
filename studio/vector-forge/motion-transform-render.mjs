@@ -53,7 +53,7 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
   }
  }catch(e){scratch.width=scratch.height=1;throw e;}
  const first=Math.min(...plan.clips.map(c=>c.startMs)),last=Math.max(...plan.clips.map(c=>c.endMs));
- const leftoverS=S.objects.filter(o=>!usedS.has(o.id)),leftoverT=T.objects.filter(o=>!usedT.has(o.id));
+ const leftoverS=S.objects.flatMap((o,i)=>usedS.has(o.id)?[]:[{id:o.id,z:i/S.objects.length}]),leftoverT=T.objects.flatMap((o,i)=>usedT.has(o.id)?[]:[{id:o.id,z:i/T.objects.length}]);
  let disposed=false;
  return Object.freeze({durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
   check(!disposed&&Number.isFinite(ms)&&ms>=0&&ms<=plan.durationMs,"Invalid Transform render time");
@@ -66,8 +66,8 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
    if(ms<=first){draw(ctx,sourceSession,S.objects.map(o=>o.id),fitS);return;}
    if(ms>=last){draw(ctx,targetSession,T.objects.map(o=>o.id),fitT);return;}
    const global=(ms-first)/(last-first),fade=global*global*(3-2*global),items=[];
-   for(const o of leftoverS)items.push({z:rank(S,[o.id]),paint:()=>draw(ctx,sourceSession,[o.id],fitS,1-fade)});
-   for(const o of leftoverT)items.push({z:rank(T,[o.id]),paint:()=>draw(ctx,targetSession,[o.id],fitT,fade)});
+   for(const o of leftoverS)items.push({z:o.z,paint:()=>draw(ctx,sourceSession,[o.id],fitS,1-fade)});
+   for(const o of leftoverT)items.push({z:o.z,paint:()=>draw(ctx,targetSession,[o.id],fitT,fade)});
    for(const g of groups){
     const {progress:p,offset,rotation}=sampleTransformClip(g.clip,ms);
     items.push({z:mix(g.rankA,g.rankB,p),paint(){

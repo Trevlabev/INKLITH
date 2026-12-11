@@ -117,3 +117,6 @@ Added local bounded SDF raster morph kernel, exact normalized endpoints, separat
 
 ## Motion Transform M03 integration candidate — 2026-12-11
 Foundation passed independent run 48832617864. Added integrated Transform workspace, dual verified ZIP source sessions, mapped group morph renderer, preview, plan persistence and shared video/GIF export; separate from ordinary single-artwork tracks. Synthetic unit and browser regression added; fresh CI, actual PARALLAX two-ZIP acceptance and export/device qualification pending. No new branch, production marker, private art or paid calls. See MOTION-TRANSFORM.md.
+
+
+Motion Transform usability refinement: actual component thumbnails and artwork previews, first-edit undo/restore, mapping selection and async restore guards, selectable video size to 1080, precomputed draw ranks. Fresh quality and private artwork integration tests required; no release marker.

@@ -294,6 +294,9 @@ try{
  await transform.locator("#transform-scrub").fill("1500");
  const midTransform=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(midTransform,startTransform);
  await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);
+ await transform.locator("#transform-undo").click();assert.equal(await transform.locator("#transform-mappings button").count(),0);
+ await transform.locator("#transform-undo").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
+ assert.equal(await transform.locator("#transform-source-layers canvas").count(),2);
  const savedTransform=transform.waitForEvent("download");await transform.locator("#transform-save").click();const transformBytes=await readFile(await (await savedTransform).path());
  assert.equal(JSON.parse(transformBytes.toString()).format,"inklith.motion-transform");
  await transform.locator("#transform-open-plan").setInputFiles({name:"transform.json",mimeType:"application/json",buffer:transformBytes});

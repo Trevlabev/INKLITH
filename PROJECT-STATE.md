@@ -109,3 +109,7 @@ SOI-03/04 full qualification passed (48632573866). Optional multi-scale grouping
 
 ## Website QA — 2026-12-10
 Expanded static page/stylesheet audit and pinned studio CSS dependency inventory; read-only website QA workflow. Source checks and fixtures passed; actual workflow/provider checks pending. All published docs, application code, release markers and deployment settings unchanged. See WEBSITE.md.
+
+
+## Motion Transform M01/M02 foundation — 2026-12-11
+Added local bounded SDF raster morph kernel, exact normalized endpoints, separate dual-source transformation plan and deterministic tests. No editor mounting, scene schema change, private art, dependency, paid generation or release intent. Direct implementation checks passed in JS isolate; independent Node/browser and private PARALLAX integration qualification remain outstanding. See studio/vector-forge/MOTION-TRANSFORM.md.

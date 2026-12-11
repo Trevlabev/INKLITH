@@ -1,5 +1,5 @@
 import test from "node:test";
-import {distanceTransform,compileMorph,validateTransformPlan,sampleTransformClip} from "../motion-transform.mjs";
+import {distanceTransform,compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent} from "../motion-transform.mjs";
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};
 function tests(){
  const eq=(a,b,msg)=>check(JSON.stringify(a)===JSON.stringify(b),msg);
@@ -24,6 +24,17 @@ function tests(){
  fail(()=>validateTransformPlan({...p,clips:[clip,{...clip,id:"c2"}]},S,D),"Reject overlapping mappings");
  fail(()=>validateTransformPlan({...p,clips:[{...clip,sourceIds:["missing"]}]},S,D),"Reject missing layer");
  fail(()=>validateTransformPlan({...p,clips:[{...clip,endMs:1600}]},S,D),"Reject out-of-range timing");
- return "EDT oracle, endpoints, interpolation, determinism, immutability, bounds, full/empty masks, plan binding, timing and ownership passed.";
+ const target={...D,objects:[...D.objects,{id:"y",kind:"layer"}]};
+ const event={id:"e1",side:"target",layerId:"y",startMs:1200,endMs:1450,effect:"slide",ease:"linear",offset:[0,40]};
+ const v2={...p,version:2,events:[event]};eq(validateTransformPlan(v2,S,target),v2,"V2 event roundtrip");
+ eq(sampleTransformEvent(event,1000),{visible:0,opacity:0,offset:[0,40]},"Before reveal");
+ eq(sampleTransformEvent(event,1325),{visible:.5,opacity:.5,offset:[0,20]},"Reveal midpoint");
+ eq(sampleTransformEvent(event,1500),{visible:1,opacity:1,offset:[0,0]},"Reveal end");
+ eq(sampleTransformEvent({...event,side:"source",effect:"wipe-right"},1325),{visible:.5,opacity:1,offset:[0,0]},"Wipe exit");
+ fail(()=>validateTransformPlan({...v2,events:[{...event,layerId:"x"}]},S,target),"Mapped layer cannot reveal independently");
+ fail(()=>validateTransformPlan({...v2,events:[event,{...event,id:"e2"}]},S,target),"Duplicate event ownership");
+ fail(()=>validateTransformPlan({...v2,events:[{...event,endMs:1501}]},S,target),"Event duration overflow");
+ fail(()=>validateTransformPlan({...p,events:[event]},S,target),"V1 cannot silently accept events");
+ return "EDT oracle, endpoints, interpolation, determinism, immutability, bounds, full/empty masks, plan binding, timing, ownership and reveal events passed.";
 }
 test("local transformation kernel and source-bound plan",()=>tests());

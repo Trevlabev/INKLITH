@@ -297,8 +297,18 @@ try{
  await transform.locator("#transform-undo").click();assert.equal(await transform.locator("#transform-mappings button").count(),0);
  await transform.locator("#transform-undo").click();await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
  assert.equal(await transform.locator("#transform-source-layers canvas").count(),2);
+ // Schedule an unmapped target reveal AFTER morph completion. Exact final artwork must remain unchanged.
+ await transform.locator("#transform-event-layers input").first().check();
+ await transform.locator("#transform-event-effect").selectOption("wipe-right");
+ await transform.locator("#transform-event-start").fill("3.1");await transform.locator("#transform-event-length").fill(".6");
+ await transform.locator("#transform-event-add").click();await transform.locator("#transform-status").filter({hasText:"1 reveal/exit event(s)"}).waitFor();
+ await transform.locator("#transform-scrub").fill("3000");const preReveal=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(preReveal,startTransform);
+ await transform.locator("#transform-scrub").fill("3400");const duringReveal=await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL());assert.notEqual(duringReveal,preReveal);
+ await transform.locator("#transform-scrub").fill("4000");assert.equal(await transform.locator("#transform-canvas").evaluate(c=>c.toDataURL()),startTransform);
+ assert.equal(await transform.locator("#transform-timeline button").count(),2);
+ await transform.locator("#transform-duration").fill("5");await transform.locator("#transform-duration-apply").click();assert.equal(await transform.locator("#transform-scrub").getAttribute("max"),"5000");
  const savedTransform=transform.waitForEvent("download");await transform.locator("#transform-save").click();const transformBytes=await readFile(await (await savedTransform).path());
- assert.equal(JSON.parse(transformBytes.toString()).format,"inklith.motion-transform");
+ assert.equal(JSON.parse(transformBytes.toString()).format,"inklith.motion-transform");assert.equal(JSON.parse(transformBytes.toString()).version,2);assert.equal(JSON.parse(transformBytes.toString()).events.length,1);
  await transform.locator("#transform-open-plan").setInputFiles({name:"transform.json",mimeType:"application/json",buffer:transformBytes});
  await transform.locator("#transform-status").filter({hasText:"1 mapping(s) ready"}).waitFor();
  await transform.locator('[data-workspace="direct"]').click();assert.equal(await transform.locator("#transform-preview").isVisible(),false);

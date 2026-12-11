@@ -1,5 +1,5 @@
 // Two verified immutable package snapshots; no network, no scene-schema mutation.
-import {compileMorph,validateTransformPlan,sampleTransformClip} from "./motion-transform.mjs";
+import {compileMorph,validateTransformPlan,sampleTransformClip,sampleTransformEvent} from "./motion-transform.mjs";
 const check=(ok,msg)=>{if(!ok)throw Error(msg);};
 const mix=(a,b,t)=>a+(b-a)*t;
 export const TRANSFORM_GRID=320;
@@ -36,6 +36,22 @@ function normalized(session,ids,b){
 function draw(ctx,session,ids,fit,alpha=1){
  ctx.save();try{ctx.globalAlpha=alpha;ctx.translate(fit.x,fit.y);ctx.scale(fit.scale,fit.scale);session.drawRegistered(ctx,ids);}finally{ctx.restore();}
 }
+function drawEvent(ctx,session,layer,fit,event,ms){
+ const state=sampleTransformEvent(event,ms);if(state.visible<=0)return;
+ if(state.visible>=1){draw(ctx,session,[layer.id],fit);return;}
+ ctx.save();try{
+  ctx.translate(...state.offset);
+  if(event.effect.startsWith("wipe-")){
+   const b=layer.bounds,p=state.visible;let x=b.x,y=b.y,w=b.width,h=b.height;
+   if(event.effect==="wipe-right")w*=p;
+   if(event.effect==="wipe-left"){x+=w*(1-p);w*=p;}
+   if(event.effect==="wipe-down")h*=p;
+   if(event.effect==="wipe-up"){y+=h*(1-p);h*=p;}
+   ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  }
+  draw(ctx,session,[layer.id],fit,state.opacity);
+ }finally{ctx.restore();}
+}
 export function compileTransformRenderer(raw,sourceSession,targetSession){
  const S=sourceSession.initial(),T=targetSession.initial(),plan=validateTransformPlan(raw,S,T);
  check(sourceSession.decodedPixels+targetSession.decodedPixels<=TRANSFORM_DECODE_BUDGET,"Combined artwork exceeds the Transform pixel budget");
@@ -53,7 +69,11 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
   }
  }catch(e){scratch.width=scratch.height=1;throw e;}
  const first=Math.min(...plan.clips.map(c=>c.startMs)),last=Math.max(...plan.clips.map(c=>c.endMs));
- const leftoverS=S.objects.flatMap((o,i)=>usedS.has(o.id)?[]:[{id:o.id,z:i/S.objects.length}]),leftoverT=T.objects.flatMap((o,i)=>usedT.has(o.id)?[]:[{id:o.id,z:i/T.objects.length}]);
+ const events=plan.events||[],eventMaps=[new Map(),new Map()];
+ for(const e of events)eventMaps[e.side==="source"?0:1].set(e.layerId,e);
+ const earliest=Math.min(first,...events.map(e=>e.startMs)),latest=Math.max(last,...events.map(e=>e.endMs));
+ const leftovers=(scene,used,fit)=>scene.objects.flatMap((o,i)=>used.has(o.id)?[]:[{id:o.id,z:i/scene.objects.length,bounds:fittedBounds(registeredBounds(scene,[o.id]),fit)}]);
+ const leftoverS=leftovers(S,usedS,fitS),leftoverT=leftovers(T,usedT,fitT);
  let disposed=false;
  return Object.freeze({durationMs:plan.durationMs,fps:plan.fps,width,height,dispose(){disposed=true;scratch.width=scratch.height=1;},render(out,ms){
   check(!disposed&&Number.isFinite(ms)&&ms>=0&&ms<=plan.durationMs,"Invalid Transform render time");
@@ -63,11 +83,15 @@ export function compileTransformRenderer(raw,sourceSession,targetSession){
    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,out.width,out.height);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
    ctx.translate(fit.x,fit.y);ctx.scale(fit.scale,fit.scale);ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();
    // Endpoints use the full original registered artwork, not a resized morph field.
-   if(ms<=first){draw(ctx,sourceSession,S.objects.map(o=>o.id),fitS);return;}
-   if(ms>=last){draw(ctx,targetSession,T.objects.map(o=>o.id),fitT);return;}
-   const global=(ms-first)/(last-first),fade=global*global*(3-2*global),items=[];
-   for(const o of leftoverS)items.push({z:o.z,paint:()=>draw(ctx,sourceSession,[o.id],fitS,1-fade)});
-   for(const o of leftoverT)items.push({z:o.z,paint:()=>draw(ctx,targetSession,[o.id],fitT,fade)});
+   if(ms<=earliest){draw(ctx,sourceSession,S.objects.map(o=>o.id),fitS);return;}
+   if(ms>=latest){draw(ctx,targetSession,T.objects.map(o=>o.id),fitT);return;}
+   const global=Math.max(0,Math.min(1,(ms-first)/(last-first))),fade=global*global*(3-2*global),items=[];
+   for(const [i,session,fit,alpha,layers] of [[0,sourceSession,fitS,1-fade,leftoverS],[1,targetSession,fitT,fade,leftoverT]]){
+    for(const o of layers){const event=eventMaps[i].get(o.id);
+     if(event)items.push({z:o.z,paint:()=>drawEvent(ctx,session,o,fit,event,ms)});
+     else if(alpha>0)items.push({z:o.z,paint:()=>draw(ctx,session,[o.id],fit,alpha)});
+    }
+   }
    for(const g of groups){
     const {progress:p,offset,rotation}=sampleTransformClip(g.clip,ms);
     items.push({z:mix(g.rankA,g.rankB,p),paint(){

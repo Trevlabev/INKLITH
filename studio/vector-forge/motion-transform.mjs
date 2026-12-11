@@ -64,13 +64,35 @@ export function compileMorph(source,target){
  }});
 }
 
+export const TRANSFORM_EFFECTS=Object.freeze(["fade","slide","wipe-right","wipe-left","wipe-down","wipe-up"]);
+function validateTransformEvents(events,durationMs,known,used,clipIds){
+ check(Array.isArray(events)&&events.length<=128,"Transformation event budget exceeded");
+ const ids=new Set(clipIds),owners=[new Set(used[0]),new Set(used[1])];
+ for(const e of events){
+  check(e&&typeof e==="object"&&!Array.isArray(e)&&Object.keys(e).length===8&&["id","side","layerId","startMs","endMs","effect","ease","offset"].every(k=>Object.hasOwn(e,k)),"Invalid transformation event");
+  check(typeof e.id==="string"&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(e.id)&&!ids.has(e.id),"Duplicate or invalid event ID");
+  check(e.side==="source"||e.side==="target","Invalid event side");const i=e.side==="source"?0:1;
+  check(typeof e.layerId==="string"&&known[i].has(e.layerId)&&!owners[i].has(e.layerId),"Layer already mapped or assigned an event");
+  check(Number.isInteger(e.startMs)&&Number.isInteger(e.endMs)&&e.startMs>=0&&e.endMs>e.startMs&&e.endMs<=durationMs,"Invalid event timing");
+  check(TRANSFORM_EFFECTS.includes(e.effect)&&["linear","smooth"].includes(e.ease),"Invalid event effect");
+  check(Array.isArray(e.offset)&&e.offset.length===2&&e.offset.every(v=>typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=100000),"Invalid event offset");
+  ids.add(e.id);owners[i].add(e.layerId);
+ }
+}
+export function sampleTransformEvent(event,ms){
+ check(typeof ms==="number"&&Number.isFinite(ms),"Invalid transformation event time");
+ const q=clamp((ms-event.startMs)/(event.endMs-event.startMs)),p=event.ease==="smooth"?q*q*(3-2*q):q;
+ const visible=event.side==="source"?1-p:p;
+ return {visible,opacity:event.effect.startsWith("wipe-")?1:visible,offset:event.effect==="slide"?event.offset.map(v=>v*(1-visible)):[0,0]};
+}
+
 export function validateTransformPlan(raw,sourceScene,targetScene){
  const obj=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
  const int=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
  const num=(v,min,max)=>typeof v==="number"&&Number.isFinite(v)&&v>=min&&v<=max;
  const id=v=>typeof v==="string"&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/.test(v);
  const identity=(actual,expected)=>obj(actual,["artworkSHA256","manifestSHA256","width","height"])&&["artworkSHA256","manifestSHA256"].every(k=>typeof actual[k]==="string"&&/^[a-f0-9]{64}$/.test(actual[k])&&actual[k]===expected?.[k])&&["width","height"].every(k=>int(actual[k],1,16384)&&actual[k]===expected?.[k])&&actual.width*actual.height<=16000000;
- check(obj(raw,["format","version","source","target","durationMs","fps","clips"])&&raw.format==="inklith.motion-transform"&&raw.version===1,"Unsupported transformation plan");
+ check([1,2].includes(raw?.version)&&obj(raw,["format","version","source","target","durationMs","fps","clips",...(raw.version===2?["events"]:[])])&&raw.format==="inklith.motion-transform","Unsupported transformation plan");
  check(identity(raw.source,sourceScene?.source)&&identity(raw.target,targetScene?.source),"Transformation artwork snapshot mismatch");
  check(int(raw.durationMs,1,30000)&&int(raw.fps,1,60)&&Array.isArray(raw.clips)&&raw.clips.length>0&&raw.clips.length<=16,"Transformation budget exceeded");
  const known=[sourceScene,targetScene].map(s=>new Set(s.objects.filter(o=>o.kind==="layer").map(o=>o.id))),used=[new Set(),new Set()],clipIds=new Set();
@@ -83,6 +105,7 @@ export function validateTransformPlan(raw,sourceScene,targetScene){
   check(int(c.startMs,0,raw.durationMs-1)&&int(c.endMs,c.startMs+1,raw.durationMs)&&["linear","smooth"].includes(c.ease),"Invalid transformation timing");
   check(Array.isArray(c.arc)&&c.arc.length===2&&c.arc.every(v=>num(v,-100000,100000))&&num(c.rotation,-360,360),"Invalid transformation movement");
  }
+ if(raw.version===2)validateTransformEvents(raw.events,raw.durationMs,known,used,clipIds);
  return JSON.parse(JSON.stringify(raw));
 }
 

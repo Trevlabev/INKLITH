@@ -120,3 +120,7 @@ Foundation passed independent run 48832617864. Added integrated Transform worksp
 
 
 Motion Transform usability refinement: actual component thumbnails and artwork previews, first-edit undo/restore, mapping selection and async restore guards, selectable video size to 1080, precomputed draw ranks. Fresh quality and private artwork integration tests required; no release marker.
+
+
+## Motion Transform M04 choreography candidate — 2026-12-11
+Prior integration/refinement passed independent CI 48835147916. Add backward-readable dual-source plan v2 with explicit staggered source exits and destination reveals, fade/slide/directional wipe, committed clip/event timeline, independent duration control and ownership validation. Exact registered endpoint rendering retained. Direct evaluator checks passed; extended synthetic unit/browser qualification pending. No arbitrary motion-track merge, audio, release marker, private artwork or dependencies. See MOTION-TRANSFORM.md.

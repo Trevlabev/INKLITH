@@ -303,8 +303,50 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(!["raster-paint","raster-erase","select"].includes(mode)||rasterTransformActive)setMode("select");
   renderRasterLayers();refreshControls();
  }
+ // Transient opacity previews belong to the mounted stage only, not the project or history.
+ let opacityPreview=null;
+ function opacityTarget(kind){return kind==="raster"?(layerRasterFocus?rasterSelected:null):selected;}
+ function opacityInputs(kind){return kind==="raster"?[$("layer-raster-opacity-slider"),$("layer-raster-opacity")]:[$("layer-opacity-slider"),$("layer-opacity-value")];}
+ function canPreviewOpacity(svg,el){
+  return !!el&&!isLayerLocked(el.id)&&!state.effects[el.id]&&!el.closest("[data-vf-owner]")&&![...svg.querySelectorAll("[data-vf-owner]")].some(n=>n.getAttribute("data-vf-owner")===el.id);
+ }
+ function clearOpacityPreview(){
+  const p=opacityPreview;if(!p)return;opacityPreview=null;
+  if(p.live.isConnected){if(p.original===null)p.live.removeAttribute("opacity");else p.live.setAttribute("opacity",p.original);}
+  for(const field of opacityInputs(p.kind))field.value=p.start;
+ }
+ function syncOpacitySlider(kind,svg,el){
+  const [slider]=opacityInputs(kind),eligible=canPreviewOpacity(svg,el);
+  slider.disabled=!eligible;slider.value=el?Math.round(Number(el.getAttribute("opacity")??1)*100):100;
+  if(kind==="vector")$("layer-opacity-hint").textContent=!el?"Select a vector component.":isLayerLocked(el.id)?"Unlock to adjust opacity.":!eligible?"Material or baked geometry: use numeric opacity and Apply.":"Drag to preview; release to apply.";
+ }
+ function previewOpacity(kind){
+  const [slider,number]=opacityInputs(kind),id=opacityTarget(kind);
+  if(slider.disabled||!id)return;
+  if(opacityPreview&&(opacityPreview.kind!==kind||opacityPreview.id!==id||opacityPreview.base!==state))clearOpacityPreview();
+  if(!opacityPreview){
+   const svg=parse(state.svg),el=lookup(svg,id),stage=$("stage").querySelector("svg"),live=stage&&lookup(stage,id);
+   if(!live||!canPreviewOpacity(svg,el))return;
+   opacityPreview={kind,id,base:state,live,original:live.getAttribute("opacity"),start:Math.round(Number(el.getAttribute("opacity")??1)*100)};
+  }
+  const p=opacityPreview,value=Number(slider.value);if(!p.live.isConnected||!Number.isFinite(value)||value<0||value>100){clearOpacityPreview();return;}
+  p.live.setAttribute("opacity",String(value/100));number.value=value;
+ }
+ function finishOpacity(kind){
+  const p=opacityPreview,[slider]=opacityInputs(kind);if(!p||p.kind!==kind)return;
+  const value=Number(slider.value);clearOpacityPreview();
+  if(p.base!==state||p.id!==opacityTarget(kind)||isLayerLocked(p.id)||!Number.isFinite(value)||value<0||value>100||value===p.start)return;
+  try{const svg=parse(state.svg),el=lookup(svg,p.id);if(!canPreviewOpacity(svg,el))throw Error("Opacity preview unavailable for this component.");el.setAttribute("opacity",String(value/100));commit({...state,svg:serial(parse(serial(svg)))},selected);status("Layer opacity updated. Undo restores the previous value.");}catch(e){render();status(e.message);}
+ }
+ for(const kind of ["vector","raster"]){
+  const [slider]=opacityInputs(kind);
+  slider.addEventListener("input",()=>previewOpacity(kind));slider.addEventListener("change",()=>finishOpacity(kind));
+  slider.addEventListener("pointercancel",clearOpacityPreview);slider.addEventListener("blur",clearOpacityPreview);
+  slider.addEventListener("keydown",e=>{if(e.key==="Escape"&&opacityPreview){e.preventDefault();e.stopPropagation();clearOpacityPreview();}});
+ }
+ window.addEventListener("blur",clearOpacityPreview);
  function syncRasterInspector(svg){
-  const el=layerRasterFocus?rasterLayer(svg):null,box=$("layer-raster-inspector");box.hidden=!el;
+  const el=layerRasterFocus?rasterLayer(svg):null,box=$("layer-raster-inspector");box.hidden=!el;syncOpacitySlider("raster",svg,el);
   if(!el)return;
   $("layer-raster-name").value=label(el);$("layer-raster-opacity").value=Math.round(Number(el.getAttribute("opacity")??1)*100);
   $("layer-raster-protect").checked=isPaintProtected(el.id);$("layer-raster-paint").disabled=isLayerLocked(el.id)||isPaintProtected(el.id)||el.getAttribute("display")==="none";
@@ -636,11 +678,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  };
 
  function refreshControls(){
-  syncLineExports();
+  clearOpacityPreview();syncLineExports();
   const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
   $("regions").replaceChildren(new Option("Select region…",""),...list.map(el=>new Option(label(el),el.id)));$("regions").value=selected||"";
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
-  $("geometry-controls").hidden=!el;$("layer-opacity-value").disabled=!el;$("layer-opacity-value").value=el?Math.round(Number(el.getAttribute("opacity")??1)*100):100;$("layer-opacity-apply").disabled=!el;
+  $("geometry-controls").hidden=!el;$("layer-opacity-value").disabled=!el;$("layer-opacity-value").value=el?Math.round(Number(el.getAttribute("opacity")??1)*100):100;$("layer-opacity-apply").disabled=!el;syncOpacitySlider("vector",svg,el);
   $("name").value=state.name;$("project-heading").textContent=state.name;
   $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);refreshArtisticScene(svg);refreshLogicalGroups(svg);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
@@ -666,7 +708,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function render(){
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
- function select(id){if(id)layerRasterFocus=false;selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
+ function select(id){clearOpacityPreview();if(id)layerRasterFocus=false;selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
  function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
@@ -852,7 +894,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
 
  function setPanel(tab){
-  if(rasterStroke){cancelRasterStroke();render();}if(sculptDrag){sculptDrag=null;render();}if(transformDrag){transformDrag=null;render();}
+  clearOpacityPreview();if(rasterStroke){cancelRasterStroke();render();}if(sculptDrag){sculptDrag=null;render();}if(transformDrag){transformDrag=null;render();}
   const w=routeFor(tab);if(!w)return;
   document.body.hidden=false;
   const workspaceChanged=document.body.dataset.activeWorkspace!==w,panelChanged=document.body.dataset.activePanel!==tab;activeWorkspace=w;activeTabs[w]=tab;$("workspace-label").textContent=WORKSPACES[w].name;try{localStorage.setItem("inklith.workspace-tabs.v1",JSON.stringify(activeTabs));}catch{}

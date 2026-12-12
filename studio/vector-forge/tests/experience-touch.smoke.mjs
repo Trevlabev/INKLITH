@@ -9,6 +9,8 @@ try{
  await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
  await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  const count=()=>page.locator("#object-list .object-row").count();
+ // Poll through locators rather than CSP-blocked string evaluation.
+ const untilCount=async predicate=>{const deadline=Date.now()+8000;while(Date.now()<deadline){if(predicate(await count()))return;await page.waitForTimeout(50);}assert.fail("Continuous gesture did not reach expected layer count; actual "+await count());};
  const initial=await count();
  await page.evaluate(()=>document.getElementById("add-shape").click());
  assert.equal(await count(),initial+1);
@@ -25,9 +27,9 @@ try{
  // Hold twice, release without an extra transaction, then repeat redo.
  await page.evaluate(()=>{document.getElementById("add-shape").click();document.getElementById("add-shape").click();});assert.equal(await count(),initial+3);
  await touch("touchStart",await pts([[-24,0],[24,0]]));
- await page.waitForFunction(n=>document.querySelectorAll("#object-list .object-row").length<=n,initial+1);
+ await untilCount(n=>n<=initial+1);
  await touch("touchEnd",[]);const heldUndoCount=await count();assert.ok(heldUndoCount<=initial+1);await page.waitForTimeout(350);assert.equal(await count(),heldUndoCount,"release stops undo repetition");
- await touch("touchStart",await pts([[-30,0],[0,0],[30,0]]));await page.waitForFunction(n=>document.querySelectorAll("#object-list .object-row").length>=n,initial+3);await touch("touchEnd",[]);assert.equal(await count(),initial+3,"three-finger hold restores history");await page.waitForTimeout(350);assert.equal(await count(),initial+3,"release stops redo repetition");
+ await touch("touchStart",await pts([[-30,0],[0,0],[30,0]]));await untilCount(n=>n>=initial+3);await touch("touchEnd",[]);assert.equal(await count(),initial+3,"three-finger hold restores history");await page.waitForTimeout(350);assert.equal(await count(),initial+3,"release stops redo repetition");
  await tap([[-24,0],[24,0]]);await tap([[-24,0],[24,0]]);assert.equal(await count(),initial+1);
  await touch("touchStart",await pts([[-35,0],[35,0]]));
  await touch("touchMove",await pts([[-50,-25],[50,25]]));

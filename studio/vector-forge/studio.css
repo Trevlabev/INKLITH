@@ -355,3 +355,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* ICE local editing locks. */
 .object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px 44px}.object-lock{min-width:44px;width:44px;height:44px;padding:2px}.object-lock[aria-pressed=true]{color:var(--accent-ink)}@media(max-width:420px){.object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px;gap:2px}.object-lock{grid-column:4;grid-row:2}.object-entry .object-row{grid-row:1 / span 2}.object-entry .object-visibility{grid-column:3;grid-row:1}.object-entry .object-reorder{grid-column:4;grid-row:1}}
+
+/* ICE-03E opacity preview slider; numeric input remains available. */
+.layer-live-opacity{grid-column:1/-1;display:grid;gap:3px;min-width:0}.layer-live-opacity input[type=range]{width:100%;min-height:44px;touch-action:pan-y}.layer-opacity-controls>.hint{grid-column:1/-1;margin:0}

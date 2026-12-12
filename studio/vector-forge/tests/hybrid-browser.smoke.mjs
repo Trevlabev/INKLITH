@@ -19,6 +19,9 @@ try{
  await page.locator("#layer-raster-inspector").waitFor({state:"visible"});
  await page.locator("#layer-raster-name").fill("Hybrid painted layer");await page.locator("#layer-raster-name").press("Tab");
  assert.match(await rasterRow.textContent(),/Hybrid painted layer/);
+ const rasterSlider=page.locator("#layer-raster-opacity-slider");assert.equal(await rasterSlider.isDisabled(),false);
+ await rasterSlider.evaluate(el=>{el.value="80";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="45";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await layer.getAttribute("opacity"),"0.45");assert.equal(await layer.getAttribute("href"),painted);
+ await page.evaluate(()=>document.getElementById("undo").click());assert.equal(Number(await layer.getAttribute("opacity")??1),1,"one undo restores raster opacity");await rasterRow.click();
  await page.locator("#layer-raster-protect").check();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);
  await page.locator('[data-tab="brush"]').click();await page.locator("#raster-paint-mode").click();
  const guard=await canvas.boundingBox();await page.mouse.click(guard.x+guard.width*.5,guard.y+guard.height*.5);

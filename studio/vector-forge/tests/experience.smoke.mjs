@@ -54,6 +54,13 @@ try{
   await page.evaluate(()=>document.getElementById("remove").click());assert.equal(await lockedRow.count(),1,"locked layer cannot be deleted");
   await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","history cannot mutate locked content");
   await lockedRow.locator(".object-lock").click();assert.equal(await lockedRow.locator(".object-lock").getAttribute("aria-pressed"),"false");
+  const selectedLayerId=await page.locator('#object-list .object-row[aria-pressed="true"]').getAttribute("data-object-id"),live=page.locator('#stage [id="'+selectedLayerId+'"]'),opacitySlider=page.locator("#layer-opacity-slider");
+  assert.equal(await opacitySlider.isDisabled(),false);
+  await opacitySlider.evaluate(el=>{el.value="51";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="38";el.dispatchEvent(new Event("input",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.38");
+  await opacitySlider.dispatchEvent("pointercancel");assert.equal(await live.getAttribute("opacity"),"0.64");
+  await opacitySlider.evaluate(el=>{el.value="49";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="36";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.36");
+  await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await live.getAttribute("opacity"),"0.64","entire drag is one history transaction");
+  await page.locator('#object-list .object-row[data-object-id="'+selectedLayerId+'"]').click();
   await page.locator("#layer-search").fill("no matching component ICE");assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-search").fill("");
   await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
   await page.locator('[data-layer-command="duplicate"]').click();

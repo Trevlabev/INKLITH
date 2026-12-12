@@ -152,3 +152,7 @@ Persistent lock quality run 48913805131 passed. Canvas-first Layers/Objects/Prop
 
 ## ICE-02B/C continuous history gesture candidate — 2026-12-12
 Three-view architecture qualification 48915292430 passed. Added continuous two-finger undo and three-finger redo: 650 ms initial stationary hold, 200 ms repeat interval, stop on release/movement/cancellation, pen ownership, mode/route/preference change, blocked or exhausted history. Three-finger QuickMenu assignment takes precedence over redo hold; tap redo unchanged. Local on/off preference, unit and Chromium CDP regression additions. Hold repetition scoped to Studio workspace, physical iPad qualification and live opacity follow-up outstanding. No release marker, paid AI, schema or production changes.
+
+
+## ICE-03E live opacity and gesture test correction — 2026-12-12
+Continuous history run 49030448854 passed syntax and Node regression but failed browser workflow because Playwright waitForFunction used string evaluation blocked by script-src 'self'. Replaced that polling with locator counts, preserving CSP. Added live opacity range sliders for ordinary unlocked vector and raster source layers, stage-only preview, single change commit through canonical history, cancellation on pointercancel/blur/Escape/selection or route refresh. Existing numeric apply remains for material/baked geometry. Tests added for preview, cancellation, atomic undo and raster pixel preservation. Independent qualification pending; physical input unverified. No release marker, schema, hosting or paid AI changes.

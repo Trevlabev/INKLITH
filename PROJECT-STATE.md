@@ -178,3 +178,7 @@ Added searchable installed tip cards, name-based category filtering, device-loca
 
 ## ICE-10E floating color panel — 2026-12-12
 Brush library quality job 150837185888 succeeded. Added tablet/desktop draggable ink panel with keyboard movement, clamped screen position, reset, pin during canvas interaction, exact HEX and RGB editing, previous explicit color and device-local recent explicit colors. Phone retains docked sheet. Existing HSV and source controls preserved. Pin does not keep palette open when other menus open or tools change; recent/previous currently capture explicit choices, not continuous slider gestures. Hue disc and palette manager remain follow-up. Added bounds and browser regression tests; physical iPad and independent CI pending. No release or schema migration.
+
+
+## ICE-10F consolidated Actions menu — 2026-12-12
+Reorganized existing View controls into Actions categories Project, Canvas, Share, Preferences and Help. Preserved the existing menu ID and canonical commands, direct workspace routes and touch preferences. Added explicit import/trace/shape routes, share/print/preflight routes, theme proxy synchronized with existing theme input, and accurate keyboard/gesture guidance. Edit menu relabeled Adjust; all advanced workspace links retained. New responsive category controls and smoke assertions. Previous color qualification 49038412819 was still running at inspection; independent CI and physical iPad checks pending. No schema migration or release marker. Text insertion and new adjustment engines not introduced.

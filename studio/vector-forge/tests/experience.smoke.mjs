@@ -14,7 +14,7 @@ try{
   assert.ok(canvas&&canvas.height>height*.5,width+" canvas height "+canvas?.height);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const open=async id=>page.locator("#"+id+" > summary").click();
-  await open("experience-view");await page.getByRole("button",{name:"Name / rename project"}).click();
+  await open("experience-view");assert.ok(await page.locator("#experience-actions-project").isVisible());await page.locator('[data-actions-category="canvas"]').click();assert.ok(await page.locator("#experience-actions-canvas").isVisible());assert.equal(await page.locator("#experience-actions-project").isVisible(),false);await page.locator('[data-actions-category="preferences"]').click();assert.ok(await page.getByRole("combobox",{name:"Illustrate interface theme"}).isVisible());await page.locator('[data-actions-category="help"]').click();assert.ok(await page.locator("#experience-actions-help").isVisible());await page.locator('[data-actions-category="project"]').click();await page.getByRole("button",{name:"Name / rename project"}).click();
   await page.locator("#project-rename-input").fill("ICE named project");
   await page.locator("#project-rename-form button[type=submit]").click();
   await page.locator("#save-state").filter({hasText:"Unified project saved to this device"}).waitFor({state:"attached"});

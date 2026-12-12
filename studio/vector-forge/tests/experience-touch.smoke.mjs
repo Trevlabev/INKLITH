@@ -38,7 +38,7 @@ try{
  assert.notEqual((await page.locator("#rotation-value").textContent()).trim(),"0°","rotation in drawing mode");
  assert.equal(await count(),initial+1,"navigation must not create artwork");
  await page.evaluate(()=>document.getElementById("fit").click());
- await page.locator("#experience-view summary").click();
+ await page.locator("#experience-view summary").click();await page.locator('[data-actions-category="preferences"]').click();
  await page.locator('[aria-label="Finger input"]').selectOption("navigate");
  await page.locator('[aria-label="Continuous history gestures"]').selectOption("off");
  await page.locator('[aria-label="QuickMenu gesture"]').selectOption("hold");

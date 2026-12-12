@@ -386,3 +386,6 @@ body.experience .experience-ink-rgb{display:grid;grid-template-columns:repeat(3,
 body.experience .experience-ink-rgb input{width:100%;min-width:0}
 @media screen and (min-width:601px){body.experience #experience-ink .experience-ink-moved{position:fixed!important;inset:var(--ink-top) auto auto var(--ink-left)!important;width:min(320px,calc(100vw - 16px));max-height:min(70dvh,620px)}}
 @media screen and (max-width:600px){body.experience .experience-ink-handle{cursor:default;touch-action:manipulation}}
+
+/* ICE-10F: compact Actions categories, one visible group at a time. */
+body.experience #experience-view .experience-pop{gap:8px}body.experience .experience-action-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--edge);padding-bottom:6px}body.experience .experience-action-tabs button{min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:5px}body.experience .experience-action-section{display:grid;gap:5px;min-width:0}body.experience .experience-action-section>.hint{line-height:1.5;margin:4px 2px}body.experience .experience-action-section>label{min-width:0}body.experience .experience-action-section select{max-width:100%;min-height:44px}body.experience .experience-action-section button{min-height:44px}

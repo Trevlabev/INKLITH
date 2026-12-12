@@ -23,6 +23,7 @@ try{
   assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
   await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
   await page.keyboard.press("Escape");
+  const direct=page.locator("#experience-art-tools");assert.ok(await direct.isVisible(),"direct Illustrate tools");assert.equal(await page.locator("#experience-direct-draw-mode").getAttribute("aria-pressed"),"true");
   const rail=page.locator("#experience-paint-rail");assert.ok(await rail.isVisible());
   await rail.locator('input[aria-label="Quick size"]').fill("28");assert.equal(await page.locator("#pen-width").inputValue(),"28");
   await open("experience-ink");const colorBox=await page.locator("#experience-ink .experience-pop").boundingBox();assert.ok(colorBox&&colorBox.x>=0&&colorBox.x+colorBox.width<=width+1&&colorBox.y>=0&&colorBox.y+colorBox.height<=height+1,"ink popup must stay within viewport");await page.locator('[aria-label="Ink #32b9af"]').click();assert.equal(await page.locator("#pen-color").inputValue(),"#32b9af");
@@ -32,8 +33,9 @@ try{
   await rail.locator('input[aria-label="Quick opacity"]').fill("62");assert.equal(await page.locator("#brush-opacity").inputValue(),"62");
   await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
   await page.keyboard.press("Escape");await page.locator('[data-panel="brush"] #asset-pen-tip').waitFor({state:"attached"});
-  await open("experience-tools");await page.locator('[data-command="select-mode"]').click();
-  assert.equal(await rail.isVisible(),false);
+  await page.locator("#experience-direct-select-mode").click();
+  assert.equal(await rail.isVisible(),false);assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
+  await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
   await open("experience-shortcuts");
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
@@ -84,7 +86,7 @@ try{
   await page.locator('#layer-view-switch [data-layer-view="layers"]').click();assert.ok(await page.locator("#object-list").isVisible());
   assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"semantic tree does not change paint order");
   await open("experience-mode");await page.locator('[data-destination="gallery"]').click();
-  assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);
+  assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);assert.equal(await direct.isVisible(),false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());

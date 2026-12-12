@@ -9,3 +9,10 @@ test("edge scale and center scaling",()=>{const b={x:0,y:0,width:100,height:50},
 test("rotation uses selection pivot and snaps to 15 degrees",()=>{const b={x:0,y:0,width:100,height:100},m=gestureMatrix("rotate",{x:50,y:0},{x:100,y:50},b,{angleSnap:true});pointNear(apply(m,{x:50,y:0}),{x:100,y:50});pointNear(apply(m,{x:50,y:50}),{x:50,y:50});});
 test("translation snap and bounds",()=>{const b={x:0,y:0,width:10,height:20};assert.deepEqual(gestureMatrix("move",{x:0,y:0},{x:12,y:-8},b,{snap:5}),[1,0,0,1,10,-10]);assert.deepEqual(bounds(corners(b)),b);assert.ok(intersects(b,{x:9,y:19,width:5,height:5}));assert.ok(!intersects(b,{x:11,y:0,width:5,height:5}));});
 test("no accidental reflection; valid bounded SVG matrix",()=>{const b={x:0,y:0,width:10,height:10};near(gestureMatrix("e",{x:10,y:5},{x:-20,y:5},b)[0],.01);assert.equal(svgMatrix(IDENTITY),"matrix(1 0 0 1 0 0)");assert.throws(()=>svgMatrix([NaN,0,0,1,0,0]));});
+
+// Continuous gesture ownership and cancellation rules.
+import {touchHistoryHoldAction} from "../transform-tools.mjs";
+test("continuous history holds honor finger count, motion, release and QuickMenu",()=>{
+ const base={peak:2,contacts:2,travel:0};assert.equal(touchHistoryHoldAction(base),"undo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3}),"redo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3,quickHold:true}),null);assert.equal(touchHistoryHoldAction({...base,quickHold:true}),"undo");
+ for(const change of [{contacts:1},{travel:11},{cancelled:true},{released:true},{enabled:false},{peak:4,contacts:4}])assert.equal(touchHistoryHoldAction({...base,...change}),null);
+});

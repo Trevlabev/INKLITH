@@ -271,14 +271,16 @@ export function installExperience(doc=document){
  for(const [id,label] of [["edit","Draw or edit"],["navigate","Navigate only (Pencil-first)"]]){const o=make("option","",label);o.value=id;fingerInput.append(o);}
  const gestureLabel=make("label","","QuickMenu gesture"),gestureInput=make("select");gestureInput.setAttribute("aria-label","QuickMenu gesture");
  for(const [id,label] of [["off","Off"],["hold","Three-finger hold"]]){const o=make("option","",label);o.value=id;gestureInput.append(o);}
+ const historyLabel=make("label","","Continuous history gestures"),historyInput=make("select");historyInput.setAttribute("aria-label","Continuous history gestures");for(const [id,label] of [["on","On"],["off","Off"]]){const o=make("option","",label);o.value=id;historyInput.append(o);}
  function setTouchPreferences(){
   body.dataset.experienceFingerInput=fingerInput.value==="navigate"?"navigate":"edit";
   body.dataset.experienceQuickGesture=gestureInput.value==="hold"?"hold":"off";
+  body.dataset.experienceHistoryHold=historyInput.value==="off"?"off":"on";
  }
- try{fingerInput.value=localStorage.getItem("inklith.experience.fingerInput")==="navigate"?"navigate":"edit";gestureInput.value=localStorage.getItem("inklith.experience.quickGesture")==="hold"?"hold":"off";}catch{}
+ try{fingerInput.value=localStorage.getItem("inklith.experience.fingerInput")==="navigate"?"navigate":"edit";gestureInput.value=localStorage.getItem("inklith.experience.quickGesture")==="hold"?"hold":"off";historyInput.value=localStorage.getItem("inklith.experience.historyHold")==="off"?"off":"on";}catch{}
  setTouchPreferences();
- for(const el of [fingerInput,gestureInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);}catch{}});
- fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);view.content.append(make("h3","","Touch & Pencil"),fingerLabel,gestureLabel,make("p","hint","Two-finger tap: undo. Three-finger tap: redo. Two fingers move, zoom and rotate the canvas. Hold three fingers to open QuickMenu when enabled."));
+ for(const el of [fingerInput,gestureInput,historyInput])el.addEventListener("change",()=>{setTouchPreferences();try{localStorage.setItem("inklith.experience.fingerInput",fingerInput.value);localStorage.setItem("inklith.experience.quickGesture",gestureInput.value);localStorage.setItem("inklith.experience.historyHold",historyInput.value);}catch{}});
+ fingerLabel.append(fingerInput);gestureLabel.append(gestureInput);historyLabel.append(historyInput);view.content.append(make("h3","","Touch & Pencil"),fingerLabel,historyLabel,gestureLabel,make("p","hint","Two-finger tap / hold: undo / repeat undo. Three-finger tap / hold: redo / repeat redo. QuickMenu takes priority over repeat redo when assigned to three-finger hold. Two fingers move, zoom and rotate the canvas."));
  doc.addEventListener("inklith-experience-quick",()=>{if(!quickHost.hidden){closeMenus();shortcut.d.open=true;shortcut.s.focus();}});
  // Director: move actual controls, not copies, and preserve the existing provider boundary.
  const director=doc.querySelector('[data-panel="ai"]'),prompt=$("ai-prompt").closest("label"),taskTabs=director.querySelector(".task-tabs"),taskLabel=$("ai-mode").closest("label");

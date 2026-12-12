@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,svgMatrix,intersects,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -667,7 +667,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){if(id)layerRasterFocus=false;selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();}
- function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -2175,7 +2175,25 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // A first finger can edit; a second finger cancels its uncommitted preview before navigation.
  // Pen strokes take precedence over touch. Palm contacts never produce history commands.
  const experienceTouches=new Map(),experiencePens=new Set(),ignoredTouches=new Set();
- let touchSession=null;
+ let touchSession=null,touchHistoryTimer=null;
+ function stopTouchHistory(){if(touchHistoryTimer!==null){clearTimeout(touchHistoryTimer);touchHistoryTimer=null;}}
+ function historyHoldAction(s){
+  return touchHistoryHoldAction({peak:s.peak,contacts:experienceTouches.size,travel:s.travel,cancelled:s.cancelled||s.mode!==mode||experiencePens.size>0||!experienceActive()||document.body.dataset.activeWorkspace!=="studio",released:s.released,enabled:document.body.dataset.experienceHistoryHold!=="off",quickHold:document.body.dataset.experienceQuickGesture==="hold"});
+ }
+ function scheduleTouchHistory(s,delay=TOUCH_HOLD_MS){
+  stopTouchHistory();if(!historyHoldAction(s))return;
+  touchHistoryTimer=setTimeout(()=>{
+   touchHistoryTimer=null;if(touchSession!==s)return;
+   const action=historyHoldAction(s);if(!action)return;
+   // Consume the hold even when history is exhausted or a lock blocks the next step.
+   s.historyHeld=true;
+   const btn=$(action),before=state;
+   if(btn.disabled)return;
+   btn.click();if(state===before)return;
+   status(action==="undo"?"Undo · two-finger hold":"Redo · three-finger hold");
+   if(touchSession===s&&historyHoldAction(s)===action)scheduleTouchHistory(s,TOUCH_REPEAT_MS);
+  },delay);
+ }
  const experienceActive=()=>document.body.classList.contains("experience");
  const touchNavigationOnly=()=>document.body.dataset.experienceFingerInput==="navigate"||mode==="pan";
  const swallow=e=>{if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();};
@@ -2202,14 +2220,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  vp.addEventListener("pointerdown",e=>{
   if(!experienceActive()||e.button>0)return;
   if(e.pointerType==="pen"){
-   if(touchSession){cancelTouchEdit();touchSession.cancelled=true;}
+   if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}
    experiencePens.add(e.pointerId);return;
   }
   if(e.pointerType!=="touch")return;
   if(experiencePens.size){ignoredTouches.add(e.pointerId);swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}return;}
   if(!touchSession)touchSession={started:performance.now(),peak:0,travel:0,cancelled:false,released:false,editing:!touchNavigationOnly(),selected,layers:[...layerSet],mode,base:null};
   const s=touchSession;
-  if(s.released||s.mode!==mode)s.cancelled=true;
+  if(s.released||s.mode!==mode||s.historyHeld)s.cancelled=true;
   const point=touchPoint(e);experienceTouches.set(e.pointerId,{start:point,current:point});s.peak=Math.max(s.peak,experienceTouches.size);
   if(s.peak>=2)cancelTouchEdit();
   if(s.peak>3)s.cancelled=true;
@@ -2217,15 +2235,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}
   }
   if(!s.cancelled&&s.peak<=2)touchSnapshot();
+  scheduleTouchHistory(s);
  },{capture:true});
  vp.addEventListener("pointermove",e=>{
   if(!experienceActive()||e.pointerType!=="touch")return;
   if(experiencePens.size||ignoredTouches.has(e.pointerId)){swallow(e);return;}
   if(!experienceTouches.has(e.pointerId)||!touchSession)return;
-  const s=touchSession;updateTouch(e);
+  const s=touchSession;updateTouch(e);if(s.travel>TOUCH_TAP_TRAVEL)stopTouchHistory();
   if(s.editing&&s.peak===1&&!s.cancelled&&s.mode===mode)return;
   swallow(e);
-  if(s.cancelled||s.released||s.mode!==mode||s.peak>2||s.travel<=TOUCH_TAP_TRAVEL||!s.base)return;
+  if(s.historyHeld||s.cancelled||s.released||s.mode!==mode||s.peak>2||s.travel<=TOUCH_TAP_TRAVEL||!s.base)return;
   const points=[...experienceTouches.values()].map(p=>p.current),a=s.base;
   if(points.length===1){vp.scrollLeft=a.left+a.x-points[0].x;vp.scrollTop=a.top+a.y-points[0].y;return;}
   if(points.length!==2||a.d<4)return;
@@ -2236,12 +2255,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(e.pointerType!=="touch"||!experienceActive())return;
   if(ignoredTouches.delete(e.pointerId)){swallow(e);return;}
   if(!experienceTouches.has(e.pointerId)){if(experiencePens.size)swallow(e);return;}
-  const s=touchSession;if(!s)return;updateTouch(e);if(cancel||s.mode!==mode)s.cancelled=true;
+  const s=touchSession;if(!s)return;stopTouchHistory();updateTouch(e);if(cancel||s.mode!==mode)s.cancelled=true;
   const forward=s.editing&&s.peak===1&&!s.cancelled;
   if(!forward){if(s.editing)cancelTouchEdit();swallow(e);}
   experienceTouches.delete(e.pointerId);s.released=true;
   if(experienceTouches.size)return;
-  touchSession=null;
+  touchSession=null;if(s.historyHeld)return;
   const action=touchGestureAction({peak:s.peak,travel:s.travel,elapsed:performance.now()-s.started,cancelled:s.cancelled||experiencePens.size>0,quickHold:document.body.dataset.experienceQuickGesture==="hold"});
   if(action==="undo"||action==="redo"){const btn=$(action),before=state;if(!btn.disabled){btn.click();if(before!==state)status(action==="undo"?"Undo · two-finger tap":"Redo · three-finger tap");}}
   else if(action==="quick")document.dispatchEvent(new Event("inklith-experience-quick"));
@@ -2250,16 +2269,16 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  vp.addEventListener("pointercancel",e=>finishExperienceTouch(e,true),{capture:true});
  vp.addEventListener("lostpointercapture",e=>{if(experienceTouches.has(e.pointerId)||ignoredTouches.has(e.pointerId))finishExperienceTouch(e,true);},{capture:true});
  for(const event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,e=>{if(e.pointerType==="pen")experiencePens.delete(e.pointerId);});
- window.addEventListener("blur",()=>{if(touchSession){cancelTouchEdit();touchSession=null;}experienceTouches.clear();experiencePens.clear();ignoredTouches.clear();});
+ window.addEventListener("blur",()=>{stopTouchHistory();if(touchSession){cancelTouchEdit();touchSession=null;}experienceTouches.clear();experiencePens.clear();ignoredTouches.clear();});
  // Reset transient contacts on workspace/mode changes and on classic fallback.
  let experienceRoute="";
  const touchRouteObserver=new MutationObserver(()=>{
-  const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput].join("/");
+  const b=document.body,key=[b.classList.contains("experience"),b.dataset.activeWorkspace,b.dataset.activePanel,b.dataset.experienceFingerInput,b.dataset.experienceQuickGesture,b.dataset.experienceHistoryHold].join("/");
   if(key===experienceRoute)return;experienceRoute=key;
-  if(touchSession){cancelTouchEdit(false);touchSession.cancelled=true;}
+  if(touchSession){stopTouchHistory();cancelTouchEdit(false);touchSession.cancelled=true;}
   if(!experienceActive()){experienceTouches.clear();ignoredTouches.clear();touchSession=null;experiencePens.clear();}
  });
- touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input"]});
+ touchRouteObserver.observe(document.body,{attributes:true,attributeFilter:["class","data-activeWorkspace","data-activePanel","data-active-workspace","data-active-panel","data-experience-finger-input","data-experience-quick-gesture","data-experience-history-hold"]});
 
 
 

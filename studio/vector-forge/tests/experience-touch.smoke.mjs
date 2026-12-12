@@ -22,6 +22,13 @@ try{
  const tap=async offsets=>{await touch("touchStart",await pts(offsets));await touch("touchEnd",[]);};
  await tap([[-24,0],[24,0]]);assert.equal(await count(),initial,"two-finger undo");assert.match(await page.locator("#status").textContent(),/two-finger tap/);
  await tap([[-30,0],[0,0],[30,0]]);assert.equal(await count(),initial+1,"three-finger redo");assert.match(await page.locator("#status").textContent(),/three-finger tap/);
+ // Hold twice, release without an extra transaction, then repeat redo.
+ await page.evaluate(()=>{document.getElementById("add-shape").click();document.getElementById("add-shape").click();});assert.equal(await count(),initial+3);
+ await touch("touchStart",await pts([[-24,0],[24,0]]));
+ await page.waitForFunction(n=>document.querySelectorAll("#object-list .object-row").length<=n,initial+1);
+ await touch("touchEnd",[]);const heldUndoCount=await count();assert.ok(heldUndoCount<=initial+1);await page.waitForTimeout(350);assert.equal(await count(),heldUndoCount,"release stops undo repetition");
+ await touch("touchStart",await pts([[-30,0],[0,0],[30,0]]));await page.waitForFunction(n=>document.querySelectorAll("#object-list .object-row").length>=n,initial+3);await touch("touchEnd",[]);assert.equal(await count(),initial+3,"three-finger hold restores history");await page.waitForTimeout(350);assert.equal(await count(),initial+3,"release stops redo repetition");
+ await tap([[-24,0],[24,0]]);await tap([[-24,0],[24,0]]);assert.equal(await count(),initial+1);
  await touch("touchStart",await pts([[-35,0],[35,0]]));
  await touch("touchMove",await pts([[-50,-25],[50,25]]));
  await touch("touchEnd",[]);
@@ -31,8 +38,10 @@ try{
  await page.evaluate(()=>document.getElementById("fit").click());
  await page.locator("#experience-view summary").click();
  await page.locator('[aria-label="Finger input"]').selectOption("navigate");
+ await page.locator('[aria-label="Continuous history gestures"]').selectOption("off");
  await page.locator('[aria-label="QuickMenu gesture"]').selectOption("hold");
  await page.keyboard.press("Escape");
+ await touch("touchStart",await pts([[-24,0],[24,0]]));await page.waitForTimeout(900);await touch("touchEnd",[]);assert.equal(await count(),initial+1,"disabled continuous history leaves artwork unchanged");
  const single=await pts([[0,-30]]);
  await touch("touchStart",single);
  await touch("touchMove",[{...single[0],x:single[0].x+40,y:single[0].y+25}]);

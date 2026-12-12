@@ -132,6 +132,14 @@ export function installExperience(doc=document){
   if(body.dataset.activeWorkspace!=="studio")route("layers",false);
   if(invoke(id))inspector(false);
  }
+ const focusExit=button("Show tools",()=>setDistractionFree(false),"experience-focus-exit");focusExit.id="experience-focus-exit";focusExit.hidden=true;doc.querySelector(".workspace").append(focusExit);
+ function setDistractionFree(on){
+  if(on&&(!body.classList.contains("experience")||body.dataset.activeWorkspace!=="studio"||body.classList.contains("task-workspace")))return;
+  closeMenus();if(on)inspector(false);body.classList.toggle("experience-distraction-free",on);focusExit.hidden=!on;
+  if(on)focusExit.focus({preventScroll:true});else if(body.classList.contains("experience"))view.s.focus({preventScroll:true});
+  window.dispatchEvent(new Event("resize"));
+ }
+ doc.addEventListener("inklith-experience-focus",()=>setDistractionFree(!body.classList.contains("experience-distraction-free")));
  const modes=menu("experience-mode","Illustrate");
  for(const dest of DESTINATIONS){const b=button(dest.label,()=>route(dest.panel,!["illustrate","gallery","body"].includes(dest.id),dest.id==="director"),"experience-choice");b.dataset.destination=dest.id;modes.content.append(b);}
  const tools=menu("experience-tools","Tools");
@@ -144,11 +152,11 @@ export function installExperience(doc=document){
  function chooseActions(id){if(!actionGroups.has(id))return;for(const [key,group] of actionGroups){group.hidden=key!==id;actionButtons.get(key).setAttribute("aria-pressed",String(key===id));}}
  for(const [id,label] of [["project","Project"],["canvas","Canvas"],["share","Share"],["preferences","Preferences"],["help","Help"]]){const group=make("div","experience-action-section"),tab=button(label,()=>chooseActions(id));group.id="experience-actions-"+id;group.setAttribute("role","group");group.setAttribute("aria-label",label+" actions");tab.dataset.actionsCategory=id;tab.setAttribute("aria-controls",group.id);actionGroups.set(id,group);actionButtons.set(id,tab);actionTabs.append(tab);view.content.append(group);}
  const projectActions=actionGroups.get("project"),canvasActions=actionGroups.get("canvas"),shareActions=actionGroups.get("share"),preferenceActions=actionGroups.get("preferences"),helpActions=actionGroups.get("help");chooseActions("project");
- canvasActions.append(button("Fit artwork",()=>{invoke("fit");closeMenus();}),button("Rotate view left",()=>{invoke("rotate-left");closeMenus();}),button("Rotate view right",()=>{invoke("rotate-right");closeMenus();}),button("Reset rotation",()=>{invoke("rotate-reset");closeMenus();}),button("Canvas only",()=>{inspector(false);body.classList.remove("experience-view-controls");closeMenus();}),button("Show current controls",()=>{inspector(true);closeMenus();}),button("All canvas settings",()=>{body.classList.toggle("experience-view-controls");closeMenus();}));
+ canvasActions.append(button("Fit artwork",()=>{invoke("fit");closeMenus();}),button("Rotate view left",()=>{invoke("rotate-left");closeMenus();}),button("Rotate view right",()=>{invoke("rotate-right");closeMenus();}),button("Reset rotation",()=>{invoke("rotate-reset");closeMenus();}),button("Canvas only",()=>{inspector(false);body.classList.remove("experience-view-controls");closeMenus();}),button("Distraction-free canvas",()=>setDistractionFree(true)),button("Show current controls",()=>{inspector(true);closeMenus();}),button("All canvas settings",()=>{body.classList.toggle("experience-view-controls");closeMenus();}));
  const zoom=make("label","","Zoom");const range=make("input");range.type="range";range.min="50";range.max="400";range.step=$("zoom")?.step||"1";range.setAttribute("aria-label","Canvas zoom");range.addEventListener("input",()=>{const src=$("zoom");if(src){src.value=range.value;src.dispatchEvent(new Event("input",{bubbles:true}));}});zoom.append(range);canvasActions.append(zoom);
  projectActions.append(make("h3","","Project & artwork"),button("Open gallery",()=>route("project",false)),button("New named project",()=>{closeMenus();invoke("new-named-project");}),button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save a copy",()=>{closeMenus();invoke("save-project-copy");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Import artwork or project",()=>route("project",true)),button("Add shape",()=>tool("add-shape")),button("Trace a reference",()=>route("trace",true)));
  shareActions.append(make("h3","","Save & produce"),button("Export",()=>route("export",true,true)),button("Print size",()=>route("print",true,true)),button("Tattoo preflight",()=>route("preflight",true,true)),button("Shared project library",()=>route("shared",true)));
- helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Escape closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
+ helpActions.append(make("h3","","Touch & Pencil"),make("p","hint","Two fingers: pan, pinch to zoom and twist to rotate. Two-finger tap: undo. Three-finger tap: redo. Four-finger tap: toggle distraction-free canvas. Stationary holds repeat history when enabled; a three-finger QuickMenu assignment takes precedence."),make("h3","","Keyboard shortcuts"),make("p","hint","V Select · D Draw · B Brush · E Erase · T Transform · N Nodes · H Pan · F Fit · Q QuickMenu. Escape closes open menus."),button("Gesture preferences",()=>{chooseActions("preferences");actionButtons.get("preferences").focus();}));
  const quick=make("div","experience-quick");quick.id="experience-quick";
  const fields=[["Size","range"],["Opacity","range"],["Ink","color"]].map(([label,type])=>{const l=make("label","experience-field",label),i=make("input");i.type=type;i.setAttribute("aria-label",label);l.append(i);quick.append(l);i.addEventListener("input",()=>{const src=$(i.dataset.source);if(!src)return;src.value=i.value;src.dispatchEvent(new Event("input",{bubbles:true}));});i.addEventListener("change",()=>{const src=$(i.dataset.source);if(src){src.value=i.value;src.dispatchEvent(new Event("change",{bubbles:true}));}});return {l,i};});
  tools.content.prepend(quick);
@@ -610,7 +618,7 @@ export function installExperience(doc=document){
  const toggle=button("Try canvas-first interface",()=>{setEnabled(!body.classList.contains("experience"));try{localStorage.setItem(pref,body.classList.contains("experience")?"1":"0");}catch{}doc.querySelector(".account-menu")?.removeAttribute("open");});toggle.id="experience-toggle";account.append(toggle);
  function sync(){
   if(!body.classList.contains("experience"))return;
-  const dest=currentDestination(body.dataset.activeWorkspace);modes.s.textContent=DESTINATIONS.find(d=>d.id===dest)?.label||"Export";
+  const dest=currentDestination(body.dataset.activeWorkspace);if(dest!=="illustrate"&&body.classList.contains("experience-distraction-free"))setDistractionFree(false);modes.s.textContent=DESTINATIONS.find(d=>d.id===dest)?.label||"Export";
   for(const b of bar.querySelectorAll("[data-destination]"))b.setAttribute("aria-current",b.dataset.destination===dest?"page":"false");
   for(const b of bar.querySelectorAll("[data-command]")){const src=$(b.dataset.command);b.disabled=!src||src.disabled;b.setAttribute("aria-pressed",src?.getAttribute("aria-pressed")==="true"?"true":"false");}
   const active=Object.keys(PAINT_FIELDS).find(id=>$(id+"-mode")?.getAttribute("aria-pressed")==="true");
@@ -630,12 +638,12 @@ export function installExperience(doc=document){
   body.classList.toggle("experience",enabled);bar.hidden=!enabled;toggle.textContent=enabled?"Return to classic interface":"Try canvas-first interface";
   foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
-  else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls");}
+  else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls","experience-distraction-free");focusExit.hidden=true;}
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
   window.dispatchEvent(new Event("resize"));
  }
  doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});
- doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
+ doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&body.classList.contains("experience-distraction-free")){setDistractionFree(false);e.preventDefault();return;}if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
   const key=e.key.toLowerCase();
   if(key==="q"){e.preventDefault();const wasOpen=shortcut.d.open;closeMenus();shortcut.d.open=!wasOpen;if(!wasOpen)shortcut.s.focus();return;}
   const keys={v:"select-mode",d:"draw-mode",b:"brush-mode",e:"erase-mode",t:"move-mode",n:"nodes-mode",h:"pan-mode"};

@@ -418,3 +418,13 @@ body.experience[data-active-workspace=studio] .workspace:has(#selection-bar:not(
 /* I2 overlay priority: open QuickMenu must sit above contextual canvas tools,
    but below the permanent top-level navigation and its popovers. */
 @media screen{body.experience .experience-shortcut-host:has(details[open]){z-index:25}}
+
+/* I2 distraction-free studio: hide chrome, retain an explicit accessible exit. */
+.experience-focus-exit{display:none}
+@media screen{
+body.experience.experience-distraction-free{display:grid!important;grid-template-rows:minmax(0,1fr)!important}
+body.experience.experience-distraction-free>.top,body.experience.experience-distraction-free>#experience-bar,body.experience.experience-distraction-free>footer,body.experience.experience-distraction-free .inspector,body.experience.experience-distraction-free .experience-paint-rail,body.experience.experience-distraction-free .experience-shortcut-host,body.experience.experience-distraction-free #selection-bar,body.experience.experience-distraction-free #transform-bar{display:none!important}
+body.experience.experience-distraction-free main{grid-row:1!important;grid-template-rows:minmax(0,1fr)!important;grid-template-columns:minmax(0,1fr)!important}
+body.experience.experience-distraction-free .workspace .viewport{padding:4px!important}
+body.experience.experience-distraction-free .experience-focus-exit:not([hidden]){display:flex;position:absolute;top:8px;right:8px;z-index:30;min-height:44px;opacity:.88}
+}

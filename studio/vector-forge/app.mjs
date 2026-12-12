@@ -232,15 +232,30 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function documentCapture(project,session){const extras=session?.data;if(!session||session.id!==project.id)return Promise.reject(Error("Project document is not initialized"));return (extras?Promise.resolve(extras):session.load).then(data=>makeDocument(project,data));}
  function saveDraft(){const snapshot=structuredClone(state),seq=++draftSequence,session=documentSession;if(!session||session.id!==snapshot.id)return;const capture=documentCapture(snapshot,session);capture.catch(()=>{});$("save-state").textContent="Saving unified project…";
   draftQueue=draftQueue.catch(()=>{}).then(async()=>{try{const doc=await capture;await writeLocalDocument(await db(),doc);if(seq===draftSequence){$("save-state").textContent="Unified local draft saved";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition saved with project on this device";}}catch(e){if(seq===draftSequence){$("save-state").textContent="Local save unavailable — export backup";if(compositionOwner===snapshot.id&&compositionReady)$("native-save-state").textContent="Composition autosave failed — export layout";status("Autosave unavailable: "+e.message);}}});}
- function commit(next,select=selected){
+ function commit(next,select=selected,transformKey=null){
   if(next.svg!==state.svg&&next.svg.includes(LOGICAL_GROUP_ATTR))next={...next,svg:serial(parse(next.svg))};
   try{assertLayerLocks(state,next);}catch(e){render();status(e.message);throw e;}
-  history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();future=[];const prior=state.id;state=next;selected=select;if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}render();saveDraft();
+  const group=transformKey&&mode==="move"&&document.body.classList.contains("experience")&&document.body.dataset.activeWorkspace==="studio"&&next.id===state.id;
+  const coalesce=group&&validTransformSession(transformKey);
+  if(!coalesce){history.push(structuredClone(state));while(history.length>24||history.reduce((n,x)=>n+x.svg.length,0)>12000000&&history.length>1)history.shift();}
+  future=[];const prior=state.id;state=next;selected=select;
+  transformSession=group?{key:transformKey,last:state,anchor:history.at(-1)}:null;
+  if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}render();saveDraft();
  }
  function edit(fn,message){try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component first.");fn(el,svg);const next={...state,svg:serial(parse(serial(svg)))};commit(next);status(message);}catch(e){status(e.message);}}
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
- let layerSet=new Set(),layerProject=null,transformDrag=null,rasterTransformActive=false,selectionMethod="object";
+ let layerSet=new Set(),layerProject=null,transformDrag=null,rasterTransformActive=false,selectionMethod="object",transformSession=null;
+ function transformSessionKey(ids=transformIds()){return JSON.stringify([rasterTransformActive,[...new Set(ids)].sort()]);}
+ function validTransformSession(key=transformSessionKey()){return !!transformSession&&transformSession.key===key&&transformSession.last===state&&transformSession.anchor===history.at(-1);}
+ function commitTransform(svg,items){commit({...state,svg:serial(parse(serial(svg)))},selected,transformSessionKey(items.map(i=>i.id)));}
+ $("transform-reset-session").onclick=()=>{
+  if(mode!=="move"||transformDrag||!validTransformSession())return;
+  const ids=transformIds(),prior=state,raster=rasterTransformActive;
+  $("undo").click();if(state===prior)return;
+  if(!raster){layerSet=new Set(ids);select(ids.at(-1)||null);}else drawTransforms();
+  status("Transform session reset. Redo restores its final geometry.");
+ };
  // ICE Layers: source-order browser with view-only collapse/search state.
  const collapsedLayerGroups=new Set();
  // Local project editing locks are separate from portable artwork and its undo snapshots.
@@ -709,7 +724,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):parse(state.svg);const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawSculptHandles();syncObjectSelection();}catch(e){status("Render error: "+e.message);}
  }
  function select(id){clearOpacityPreview();if(id)layerRasterFocus=false;selected=id||null;const svg=$("stage").querySelector("svg");if(svg){svg.querySelectorAll(".vf-selected").forEach(el=>el.classList.remove("vf-selected"));lookup(svg,selected)?.classList.add("vf-selected");}refreshControls();drawNodes();syncObjectSelection();}
- function setMode(next){if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
+ function setMode(next){if(mode!==next)transformSession=null;if(mode!==next&&phoneShellReady){navPoints.clear();navStart=null;if(touchSession){stopTouchHistory();cancelTouchEdit();touchSession.cancelled=true;}}cancelRasterStroke();cancelBrush();transformDrag=null;if(next!=="move")rasterTransformActive=false;mode=next;$("raster-transform").setAttribute("aria-pressed",String(rasterTransformActive&&mode==="move"));$("transform-bar").hidden=mode!=="move";$("selection-bar").hidden=mode!=="select";$("stage").classList.toggle("drawing",mode!=="select");$("viewport").classList.toggle("navigating",mode==="pan");for(const k of ["select","draw","brush","erase","move","nodes","pan","raster-paint","raster-erase","sculpt"])$(k+"-mode").setAttribute("aria-pressed",String(mode===k));if($("brush-start")){$("brush-start").setAttribute("aria-pressed",String(mode==="brush"));$("brush-erase").setAttribute("aria-pressed",String(mode==="erase"));}render();syncObjectSelection();status(mode==="raster-paint"?"Paint pixels on the selected raster layer.":mode==="raster-erase"?"Erase pixels from the selected raster layer, or paint its mask.":mode==="sculpt"?"Drag a width handle on the loaded contour. Apply to commit.":mode==="brush"?"Paint using the selected brush tip.":mode==="erase"?"Erase within a Brush Forge stroke. Tap a stroke to target it.":mode==="pan"?"Drag to pan; use two fingers to zoom and rotate the view.":mode==="draw"?"Draw on canvas.":mode==="move"?"Drag artwork, scale handles or rotation handle. Shift-click adds to selection; drag empty canvas for marquee. Materials preview resumes in Select mode.":mode==="nodes"?"Select an absolute M/L/C/Q/Z path and drag its handles. Materials preview resumes in Select mode.":"Tap a component to select it.");}
 
  function matrixArray(m){return [m.a,m.b,m.c,m.d,m.e,m.f];}
  function artboardMatrix(svg,el){const root=svg.getScreenCTM(),m=el.getScreenCTM();if(!root||!m)throw Error("Canvas geometry unavailable");return multiply(inverse(matrixArray(root)),matrixArray(m));}
@@ -720,7 +735,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=$("stage").querySelector("svg"),ids=new Set(currentObjectIds());
   $("selection-count").textContent=ids.size+" selected";
   $("selection-transform").disabled=!ids.size&&!layerRasterFocus;
-  if(svg&&mode==="select"&&document.body.classList.contains("experience"))for(const el of regions(svg))el.classList.toggle("vf-selected",ids.has(el.id));
+  if(svg&&mode==="select"&&document.body.classList.contains("experience")){if(!transformDrag)svg.querySelectorAll("[data-vf-transform-overlay]").forEach(el=>el.remove());for(const el of regions(svg))el.classList.toggle("vf-selected",ids.has(el.id));}
  }
  function applyObjectSelection(hits,op=$("selection-operation").value,prior=currentObjectIds()){
   const ids=combineObjectSelection(prior,hits,op);layerSet=new Set(ids);select(ids.at(-1)||null);
@@ -739,7 +754,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   try{if(mode!=="move"||transformDrag)throw Error("Finish the current gesture first.");const live=$("stage").querySelector("svg"),items=transformItems(live),b=transformBounds(items);if(!b)throw Error("Select editable artwork.");
    const delta=toolbarTransformMatrix(btn.dataset.transformCommand,b,parseViewBox(live.getAttribute("viewBox"))),svg=parse(state.svg);
    for(const item of items){const el=lookup(svg,item.id);if(!el)throw Error("Selection changed.");el.setAttribute("transform",svgMatrix(transformInParent(delta,item.parent,item.local)));}
-   commit({...state,svg:serial(parse(serial(svg)))},selected);status("Artwork transformed · one undo step.");
+   commitTransform(svg,items);status("Artwork transformed · same selection shares a history step.");
   }catch(e){render();status(e.message);}
  };
  function transformItems(svg,ids=transformIds()){
@@ -751,7 +766,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function transformBounds(items){return bounds(items.flatMap(x=>x.points));}
  function drawTransforms(preview=null){
-  if(!preview)$("transform-feedback").textContent="";for(const b of $("transform-bar").querySelectorAll("[data-transform-command]"))b.disabled=true;
+  if(!preview)$("transform-feedback").textContent="";$("transform-reset-session").disabled=mode!=="move"||!!transformDrag||!validTransformSession();for(const b of $("transform-bar").querySelectorAll("[data-transform-command]"))b.disabled=true;
   const svg=$("stage").querySelector("svg");if(!svg)return;svg.querySelectorAll("[data-vf-transform-overlay]").forEach(el=>el.remove());if(mode!=="move"||!svg.getScreenCTM())return;
   let items,b;try{items=preview&&transformDrag?.items?transformDrag.items:transformItems(svg);b=preview||transformBounds(items);}catch(e){$("transform-status").textContent=e.message;return;}
   $("transform-status").textContent=rasterTransformActive?(items.length?"Raster layer · drag inside the box or use handles":"Select a visible raster layer"):items.length?items.length+" selected · drag artwork or handles":"Select artwork or drag a selection rectangle";if(!b)return;for(const btn of $("transform-bar").querySelectorAll("[data-transform-command]"))btn.disabled=false;
@@ -783,7 +798,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(cancel||state.svg!==g.base||!g.moved){render();return true;}
   $("transform-feedback").textContent="";
   try{if(g.kind==="object-area"){const hits=[];for(const el of selectionCandidates(g.svg)){try{const b=bounds(corners(el.getBBox()).map(p=>apply(artboardMatrix(g.svg,el),p)));if(objectAreaContains(g.method,g.points,b))hits.push(el.id);}catch{}}applyObjectSelection(hits,g.op,g.prior);return true;}if(g.kind==="marquee"){const ids=new Set(g.add?g.prior:[]);for(const el of regions(g.svg)){if(!el.id||el.closest('[display="none"],[visibility="hidden"],[data-vf-owner]'))continue;try{const b=bounds(corners(el.getBBox()).map(p=>apply(artboardMatrix(g.svg,el),p)));if(intersects(b,g.box))ids.add(el.id);}catch{}}layerSet=ids;select([...ids].at(-1)||null);return true;}
-   const svg=parse(state.svg);for(const item of g.items){const el=lookup(svg,item.id);if(!el)throw Error("Selection changed");el.setAttribute("transform",svgMatrix(transformInParent(g.delta,item.parent,item.local)));}commit({...state,svg:serial(parse(serial(svg)))},selected);status(g.items.length+" component(s) transformed. Undo restores the previous geometry.");
+   const svg=parse(state.svg);for(const item of g.items){const el=lookup(svg,item.id);if(!el)throw Error("Selection changed");el.setAttribute("transform",svgMatrix(transformInParent(g.delta,item.parent,item.local)));}commitTransform(svg,g.items);status(g.items.length+" component(s) transformed. Undo restores the previous geometry.");
   }catch(e){render();status(e.message);}return true;
  }
 
@@ -1090,8 +1105,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  applyComponentEffect(effect);status(surface?"Component surface assigned. Source fill, geometry and outlines retained in the master; Remove effect restores the original appearance.":"Material effect visible in Select mode; source geometry retained.");}catch(e){status("Material assignment rejected: "+e.message);}};
  refreshMaterialRecipes();
  $("clear-material").onclick=()=>{try{if(!selected)return status("Select a region.");const effects={...state.effects};delete effects[selected];commit({...state,effects});status("Material removed; original geometry unchanged.");}catch(e){status(e.message);}};
- $("undo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("undo");if(history.length&&layerHistoryAllowed(history.at(-1))){future.push(structuredClone(state));const prior=state.id;state=history.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
- $("redo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("redo");if(future.length&&layerHistoryAllowed(future.at(-1))){history.push(structuredClone(state));const prior=state.id;state=future.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
+ $("undo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("undo");if(history.length&&layerHistoryAllowed(history.at(-1))){transformSession=null;future.push(structuredClone(state));const prior=state.id;state=history.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
+ $("redo").onclick=()=>{if(document.body.classList.contains("anatomy-workspace"))return compositionTravel("redo");if(future.length&&layerHistoryAllowed(future.at(-1))){transformSession=null;history.push(structuredClone(state));const prior=state.id;state=future.pop();if(prior!==state.id){beginDocumentSession();nativeProjectChanged();}selected=null;render();saveDraft();}};
  function confirmReplace(){return (!hasEmbeddedRaster(state.svg)&&!regions(parse(state.svg)).length)||window.confirm("Replace the current canvas? Undo is available; save a copy first if needed.");}
  $("new").onclick=()=>{if(confirmReplace())replace(fresh());};$("sample").onclick=()=>{if(confirmReplace())replace(fresh(sample,"Three-signal construction sample"));};
  function bindFile(id,fn){$(id).addEventListener("change",async()=>{const file=$(id).files?.[0];$(id).value="";if(!file)return;try{await fn(file);}catch(e){status(e.message);}});}
@@ -2315,7 +2330,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(s.released||s.mode!==mode||s.historyHeld)s.cancelled=true;
   const point=touchPoint(e);experienceTouches.set(e.pointerId,{start:point,current:point});s.peak=Math.max(s.peak,experienceTouches.size);
   if(s.peak>=2)cancelTouchEdit();
-  if(s.peak>3)s.cancelled=true;
+  if(s.peak>4)s.cancelled=true;
   if(s.peak>1||!s.editing||s.cancelled){
    swallow(e);try{vp.setPointerCapture(e.pointerId);}catch{}
   }
@@ -2349,6 +2364,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const action=touchGestureAction({peak:s.peak,travel:s.travel,elapsed:performance.now()-s.started,cancelled:s.cancelled||experiencePens.size>0,quickHold:document.body.dataset.experienceQuickGesture==="hold"});
   if(action==="undo"||action==="redo"){const btn=$(action),before=state;if(!btn.disabled){btn.click();if(before!==state)status(action==="undo"?"Undo · two-finger tap":"Redo · three-finger tap");}}
   else if(action==="quick")document.dispatchEvent(new Event("inklith-experience-quick"));
+  else if(action==="focus"&&document.body.dataset.activeWorkspace==="studio")document.dispatchEvent(new Event("inklith-experience-focus"));
  }
  vp.addEventListener("pointerup",e=>finishExperienceTouch(e),{capture:true});
  vp.addEventListener("pointercancel",e=>finishExperienceTouch(e,true),{capture:true});

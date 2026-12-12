@@ -38,6 +38,7 @@ try{
  assert.notEqual((await page.locator("#rotation-value").textContent()).trim(),"0°","rotation in drawing mode");
  assert.equal(await count(),initial+1,"navigation must not create artwork");
  await page.evaluate(()=>document.getElementById("fit").click());
+ await tap([[-45,0],[-15,0],[15,0],[45,0]]);await page.locator("body.experience-distraction-free").waitFor();assert.ok(await page.locator("#experience-focus-exit").isVisible());assert.equal(await page.locator("#experience-bar").isVisible(),false);await page.locator("#experience-focus-exit").click();assert.equal(await page.locator("body.experience-distraction-free").count(),0);assert.equal(await count(),initial+1,"focus is view-only");
  await page.locator("#experience-view summary").click();await page.locator('[data-actions-category="preferences"]').click();
  await page.locator('[aria-label="Finger input"]').selectOption("navigate");
  await page.locator('[aria-label="Continuous history gestures"]').selectOption("off");

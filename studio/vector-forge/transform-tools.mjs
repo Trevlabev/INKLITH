@@ -80,7 +80,7 @@ export function touchHistoryHoldAction({peak,contacts,travel,cancelled=false,rel
 }
 export function touchGestureAction({peak,travel,elapsed,cancelled=false,quickHold=false}){
  if(cancelled||!Number.isFinite(travel)||travel<0||travel>TOUCH_TAP_TRAVEL||!Number.isFinite(elapsed)||elapsed<0)return null;
- if(elapsed<=TOUCH_TAP_MS)return peak===2?"undo":peak===3?"redo":null;
+ if(elapsed<=TOUCH_TAP_MS)return peak===2?"undo":peak===3?"redo":peak===4?"focus":null;
  if(peak===3&&quickHold&&elapsed>=TOUCH_HOLD_MS&&elapsed<=2500)return "quick";
  return null;
 }

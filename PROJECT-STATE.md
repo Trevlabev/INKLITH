@@ -128,3 +128,7 @@ Prior integration/refinement passed independent CI 48835147916. Add backward-rea
 
 ## ICE-01/02/03 initial increment — 2026-12-11
 Exposed current project naming via title, canvas-first View menu and gallery; metadata rename preserves artwork history and stable ID, uses existing atomic named save. Existing two-/three-finger history recognizer retained (already present with Chromium CDP coverage); added explicit feedback and regression assertions. Direct visibility controls on component rows are the initial Layers refinement, not a complete hierarchy redesign. Added browser naming regression. Full independent CI and physical iPad acceptance pending; no release marker, paid calls or production change.
+
+
+## ICE-03 layer browser increment — 2026-12-11
+Initial ICE quality run 48908119719 passed. Added bounded local source-geometry thumbnails (first 96; fallback swatches), searchable source-order groups, collapsible sections and expand/collapse all, direct eye controls preserving active selection, independent committed opacity and relocated selected controls. Existing group and batch commands retained; logical/physical hierarchy, IDs, paint order and schema unchanged. Browser regression extended for thumbnails, opacity, filtering and collapse. Full independent qualification pending; no release marker, paid AI, or production Lite change.

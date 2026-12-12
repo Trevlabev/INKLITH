@@ -40,12 +40,16 @@ try{
   await page.locator('#experience-shortcuts [data-slot="1"]').click();
   await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
   await page.locator('#experience-layer-actions').waitFor({state:"visible"});
+  assert.ok(await page.locator("#object-list .object-thumbnail svg").count(),"geometry thumbnails");
   await page.locator('[aria-label="Selected layer name"]').fill("Experience test shape");
   await page.locator("#experience-layer-actions button").filter({hasText:"Rename"}).click();
   assert.ok(await page.locator('#object-list .object-row[aria-pressed="true"]').textContent().then(s=>s.includes("Experience test shape")));
   await page.locator('[data-layer-command="layer-visibility"]').click();
   assert.ok((await page.locator('#object-list .object-row[aria-pressed="true"]').textContent()).includes("Hidden"));
   await page.locator('[data-layer-command="layer-visibility"]').click();
+  await page.locator("#layer-opacity-value").fill("64");await page.locator("#layer-opacity-apply").click();assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64");
+  await page.locator("#layer-search").fill("no matching component ICE");assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-search").fill("");
+  await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
   await page.locator('[data-layer-command="duplicate"]').click();
   assert.ok((await page.locator('#object-list .object-row[aria-pressed="true"]').textContent()).includes("copy"));
   await open("experience-mode");await page.locator('[data-destination="gallery"]').click();

@@ -240,18 +240,54 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function replace(next){if(refURL){URL.revokeObjectURL(refURL);refURL=null;$("reference").removeAttribute("src");$("reference").hidden=true;}commit(next,null);$("name").value=state.name;}
  function selectedElement(){return lookup(parse(state.svg),selected);}
  let layerSet=new Set(),layerProject=null,transformDrag=null,rasterTransformActive=false;
- function renderObjectList(svg,list){
-  if(layerProject!==state.id){layerSet.clear();layerProject=state.id;}const available=new Set(list.map(el=>el.id));for(const id of layerSet)if(!available.has(id))layerSet.delete(id);
-  const target=$("object-list"),frag=document.createDocumentFragment();let lastGroup="";
-  for(const el of [...list].reverse()){
-   const parents=[];for(let p=el.parentElement;p&&p!==svg;p=p.parentElement){if(p.localName==="g")parents.unshift(p.getAttribute("data-vf-label")||p.id||"Group");}
-   const group=parents.join(" / ")||"Ungrouped";
-   if(lastGroup!==group){const h=document.createElement("div");h.className="object-group";h.textContent=group;frag.append(h);lastGroup=group;}
-   const b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
-   const sw=document.createElement("span");sw.className="object-swatch";const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
-   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();if(mode==="move"){layerSet.clear();layerSet.add(el.id);}select(el.id);};if($("layer-count")){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:6px";const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};b.style.flex="1";row.append(check,b);const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";const hidden=el.getAttribute("display")==="none";eye.textContent=hidden?"Show":"Hide";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.onclick=()=>{select(el.id);$("layer-visibility").click();};row.append(eye);frag.append(row);}else frag.append(b);
+ // ICE Layers: source-order browser with view-only collapse/search state.
+ const collapsedLayerGroups=new Set();
+ function layerGroupPath(el,svg){
+  const path=[];for(let p=el.parentElement;p&&p!==svg;p=p.parentElement){if(p.localName==="g")path.unshift({key:p.id||"@"+[...p.parentElement.children].indexOf(p),name:p.getAttribute("data-vf-label")||p.id||"Group"});}
+  return {key:JSON.stringify(path.map(p=>p.key)),name:path.map(p=>p.name).join(" / ")||"Ungrouped"};
+ }
+ function layerThumbnail(el,mounted){
+  const sw=document.createElement("span");sw.className="object-swatch";sw.setAttribute("aria-hidden","true");
+  const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
+  if(!mounted)return sw;
+  try{
+   const box=mounted.getBBox();if(![box.x,box.y,box.width,box.height].every(Number.isFinite)||Math.max(box.width,box.height)<=0)return sw;
+   const shape=node(el.localName),style=getComputedStyle(mounted);
+   for(const key of ["d","x","y","width","height","rx","ry","cx","cy","r","x1","y1","x2","y2","points","fill-rule","stroke-linecap","stroke-linejoin"])if(el.hasAttribute(key))shape.setAttribute(key,el.getAttribute(key));
+   const paint=v=>v==="none"||/^(?:#[0-9a-f]{3,8}|rgba?\([\d., %]+\))$/i.test(v)?v:"currentColor";
+   shape.setAttribute("fill",paint(style.fill));shape.setAttribute("stroke",paint(style.stroke));const width=Math.max(0,parseFloat(style.strokeWidth)||0);shape.setAttribute("stroke-width",String(width));
+   const size=Math.max(box.width,box.height),pad=Math.max(size*.12,width*.75,1),thumb=node("svg",{viewBox:[box.x-pad,box.y-pad,box.width+2*pad,box.height+2*pad].join(" "),preserveAspectRatio:"xMidYMid meet","aria-hidden":"true",focusable:"false"});thumb.append(shape);sw.style.background="";sw.classList.add("object-thumbnail");sw.append(thumb);
+  }catch{/* Degenerate/unavailable source geometry retains the color swatch. */}
+  return sw;
+ }
+ function filterLayerRows(){
+  const query=$("layer-search").value.trim().toLowerCase();
+  for(const group of $("object-list").querySelectorAll(".object-section")){
+   let matches=0;for(const row of group.querySelectorAll(".object-entry")){const match=!query||row.dataset.search.includes(query);row.hidden=!match||(!query&&collapsedLayerGroups.has(group.dataset.groupKey));if(match)matches++;}
+   group.hidden=!matches;const header=group.querySelector(".object-group");header.setAttribute("aria-expanded",String(!!query||!collapsedLayerGroups.has(group.dataset.groupKey)));header.querySelector(".object-group-arrow").textContent=query||!collapsedLayerGroups.has(group.dataset.groupKey)?"▾":"▸";
   }
-  target.replaceChildren(frag);if($("layer-count"))$("layer-count").textContent=layerSet.size+" components selected for batch";
+ }
+ function toggleComponentVisibility(id){
+  try{const svg=parse(state.svg),el=lookup(svg,id);if(!el||!regions(svg).includes(el))throw Error("Component no longer available.");const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}commit({...state,svg:serial(parse(serial(svg)))},selected);status(hide?"Component hidden.":"Component shown.");}catch(e){status(e.message);}
+ }
+ $("layer-search").oninput=filterLayerRows;
+ $("layer-expand-all").onclick=()=>{collapsedLayerGroups.clear();filterLayerRows();};
+ $("layer-collapse-all").onclick=()=>{for(const section of $("object-list").querySelectorAll(".object-section"))collapsedLayerGroups.add(section.dataset.groupKey);filterLayerRows();};
+ function renderObjectList(svg,list){
+  if(layerProject!==state.id){layerSet.clear();collapsedLayerGroups.clear();$("layer-search").value="";layerProject=state.id;}
+  const available=new Set(list.map(el=>el.id));for(const id of layerSet)if(!available.has(id))layerSet.delete(id);
+  const target=$("object-list"),frag=document.createDocumentFragment(),mounted=new Map([...$("stage").querySelectorAll("svg [id]")].map(el=>[el.id,el]));let lastGroup=null,section=null,previewCount=0;
+  for(const el of [...list].reverse()){
+   const group=layerGroupPath(el,svg);
+   if(lastGroup!==group.key){section=document.createElement("div");section.className="object-section";section.dataset.groupKey=group.key;const h=document.createElement("button");h.type="button";h.className="object-group";const arrow=document.createElement("span");arrow.className="object-group-arrow";arrow.setAttribute("aria-hidden","true");const title=document.createElement("span");title.textContent=group.name;h.append(arrow,title);h.onclick=()=>{if($("layer-search").value.trim())$("layer-search").value="";if(collapsedLayerGroups.has(group.key))collapsedLayerGroups.delete(group.key);else collapsedLayerGroups.add(group.key);filterLayerRows();};section.append(h);frag.append(section);lastGroup=group.key;}
+   const hidden=el.getAttribute("display")==="none",b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
+   const sw=layerThumbnail(el,previewCount++<96?mounted.get(el.id):null),t=document.createElement("span");t.textContent=(hidden?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();if(mode==="move"){layerSet.clear();layerSet.add(el.id);}select(el.id);};
+   const row=document.createElement("div");row.className="object-entry";row.dataset.search=(group.name+" "+label(el)+" "+el.localName).toLowerCase();
+   const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};
+   const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.title=(hidden?"Show":"Hide")+" component";
+   const icon=node("svg",{viewBox:"0 0 24 24",width:20,height:20,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});icon.append(node("path",{d:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"}),node("circle",{cx:12,cy:12,r:3}));if(hidden)icon.append(node("path",{d:"M3 3L21 21"}));eye.append(icon);eye.onclick=()=>toggleComponentVisibility(el.id);row.append(check,b,eye);section.append(row);
+  }
+  target.replaceChildren(frag);filterLayerRows();$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
 
  // Logical objects are metadata, not SVG containers.
@@ -467,7 +503,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg),list=regions(svg);if(!lookup(svg,selected))selected=null;
   $("regions").replaceChildren(new Option("Select region…",""),...list.map(el=>new Option(label(el),el.id)));$("regions").value=selected||"";
   const el=lookup(svg,selected);$("selection").textContent=el?label(el):"Tap a region on the canvas or choose a component.";
-  $("geometry-controls").hidden=!el;
+  $("geometry-controls").hidden=!el;$("layer-opacity-value").disabled=!el;$("layer-opacity-value").value=el?Math.round(Number(el.getAttribute("opacity")??1)*100):100;$("layer-opacity-apply").disabled=!el;
   $("name").value=state.name;$("project-heading").textContent=state.name;
   $("canvas-stats").textContent=list.length+" regions · "+Object.keys(state.effects).length+" effects";renderObjectList(svg,list);refreshArtisticScene(svg);refreshLogicalGroups(svg);if($("layer-visibility")){$("layer-visibility").disabled=!el;$("layer-visibility").textContent=el?.getAttribute("display")==="none"?"Show selected":"Hide selected";}
   if(el){$("component-name").value=el.getAttribute("data-vf-label")||"";$("path-data").value=el.getAttribute("d")||"";$("path-data").disabled=el.localName!=="path";$("apply-path").disabled=el.localName!=="path";
@@ -2512,7 +2548,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    output("preflight-status","Sampled review only. Ridge estimates include filled dark outlines, black masses and corners, not unique defects or exact contour widths. Inherited and non-scaling strokes are not individually measured.");
   }catch(e){output("preflight-status",e.message);}finally{b.disabled=false;}};
   $("preflight-map").onclick=async()=>{let c;const b=$("preflight-map");b.disabled=true;try{c=await sourceCanvas(structuredClone(state),$("preflight-kind").value,Math.min(1500,Number($("resolution").value)));download(await toBlob(c),fileName("png"));output("preflight-status","Transparent reference map exported.");}catch(e){output("preflight-status",e.message);}finally{release(c);b.disabled=false;}};
-  $("layer-visibility").onclick=()=>edit((el,svg)=>{const hide=el.getAttribute("display")!=="none";if(hide)el.setAttribute("display","none");else el.removeAttribute("display");for(const g of svg.querySelectorAll("[data-vf-owner]"))if(g.getAttribute("data-vf-owner")===el.id){if(hide)g.setAttribute("display","none");else g.removeAttribute("display");}},"Component visibility changed. Undo restores the prior state.");
+  $("layer-visibility").onclick=()=>toggleComponentVisibility(selected);
+  $("layer-opacity-apply").onclick=()=>{const field=$("layer-opacity-value"),value=Number(field.value);if(!field.value.trim()||!Number.isFinite(value)||value<0||value>100)return status("Enter opacity from 0 to 100%.");edit(el=>el.setAttribute("opacity",String(value/100)),"Component opacity updated.");};
   $("layer-show-all").onclick=()=>{try{const svg=parse(state.svg);for(const el of regions(svg))el.removeAttribute("display");for(const el of svg.querySelectorAll("[data-vf-owner]"))el.removeAttribute("display");commit({...state,svg:serial(parse(serial(svg)))});status("All component display overrides cleared; hidden parent groups remain unchanged.");}catch(e){status(e.message);}};
   $("palette-replace").onclick=()=>{try{
    const svg=parse(state.svg),from=$("palette-from").value.toLowerCase(),to=$("palette-to").value;let count=0;

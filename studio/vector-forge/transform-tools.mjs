@@ -13,13 +13,26 @@ export function gestureMatrix(kind,start,current,b,options={}){
  const snap=options.snap||0,grid=n=>snap?Math.round(n/snap)*snap:n;
  if(kind==="move")return translation(grid(current.x-start.x),grid(current.y-start.y));
  const center={x:b.x+b.width/2,y:b.y+b.height/2};
- if(kind==="rotate"){const a=Math.atan2(start.y-center.y,start.x-center.x),c=Math.atan2(current.y-center.y,current.x-center.x);let d=c-a;if(options.angleSnap)d=Math.round(d/(Math.PI/12))*Math.PI/12;return about([Math.cos(d),Math.sin(d),-Math.sin(d),Math.cos(d),0,0],center);}
+ if(kind==="rotate"){const a=Math.atan2(start.y-center.y,start.x-center.x),c=Math.atan2(current.y-center.y,current.x-center.x);let d=c-a;if(options.angleSnap){const step=Number.isFinite(options.angleStep)&&options.angleStep>0&&options.angleStep<=90?options.angleStep:15,rad=step*Math.PI/180;d=Math.round(d/rad)*rad;}return about([Math.cos(d),Math.sin(d),-Math.sin(d),Math.cos(d),0,0],center);}
  if(!/^(n|s|e|w|ne|nw|se|sw)$/.test(kind))throw Error("Invalid handle");
  const east=kind.includes("e"),west=kind.includes("w"),north=kind.includes("n"),south=kind.includes("s"),horizontal=east||west,vertical=north||south;
  const pivot=options.center?center:{x:east?b.x:west?b.x+b.width:center.x,y:south?b.y:north?b.y+b.height:center.y};
  const x=horizontal?clampScale(1+grid(current.x-start.x)/(start.x-pivot.x||1)):1,y=vertical?clampScale(1+grid(current.y-start.y)/(start.y-pivot.y||1)):1;
  let sx=x,sy=y;if(options.lock&&horizontal&&vertical){const v=Math.abs(x-1)>=Math.abs(y-1)?x:y;sx=sy=v;}else if(options.lock){sx=sy=horizontal?x:y;}
  return about([sx,0,0,sy,0,0],pivot);
+}
+// Metrics describe the current gesture delta, not accumulated object transforms.
+export function transformFeedback(kind,m){
+ if(!Array.isArray(m)||m.length!==6||!m.every(Number.isFinite))throw Error("Invalid transform feedback matrix");
+ if(kind==="move")return {kind,dx:m[4],dy:m[5]};
+ if(kind==="rotate")return {kind,degrees:normalizeViewAngle(Math.atan2(m[1],m[0])*180/Math.PI)};
+ return {kind:"scale",xPercent:Math.hypot(m[0],m[1])*100,yPercent:Math.hypot(m[2],m[3])*100};
+}
+export function transformHandleRadius(width,height,scale,coarse=false){
+ if(![width,height,scale].every(Number.isFinite)||width<0||height<0||scale<=0)throw Error("Invalid handle geometry");
+ // Cap overlapping adjacent hit areas, retaining a small usable minimum for tiny selections.
+ const spacing=Math.min(width,height)*scale/2;
+ return Math.min(coarse?22:12.5,Math.max(3,spacing*.46))/scale;
 }
 export function svgMatrix(m){if(m.length!==6||!m.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e9))throw Error("Transform outside supported range");return "matrix("+m.map(n=>Number(n.toFixed(9))).join(" ")+")";}
 export function intersects(a,b){return a.x<=b.x+b.width&&a.x+a.width>=b.x&&a.y<=b.y+b.height&&a.y+a.height>=b.y;}

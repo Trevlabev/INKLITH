@@ -16,3 +16,7 @@ test("continuous history holds honor finger count, motion, release and QuickMenu
  const base={peak:2,contacts:2,travel:0};assert.equal(touchHistoryHoldAction(base),"undo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3}),"redo");assert.equal(touchHistoryHoldAction({...base,peak:3,contacts:3,quickHold:true}),null);assert.equal(touchHistoryHoldAction({...base,quickHold:true}),"undo");
  for(const change of [{contacts:1},{travel:11},{cancelled:true},{released:true},{enabled:false},{peak:4,contacts:4}])assert.equal(touchHistoryHoldAction({...base,...change}),null);
 });
+
+import {transformFeedback,transformHandleRadius} from "../transform-tools.mjs";
+test("configurable angle snap and delta feedback",()=>{const b={x:0,y:0,width:100,height:100},p={x:50,y:0},r=40*Math.PI/180,q={x:50+50*Math.sin(r),y:50-50*Math.cos(r)};near(transformFeedback("rotate",gestureMatrix("rotate",p,q,b,{angleSnap:true,angleStep:30})).degrees,30);assert.deepEqual(transformFeedback("move",translation(12,-8)),{kind:"move",dx:12,dy:-8});assert.deepEqual(transformFeedback("se",[1.5,0,0,.5,0,0]),{kind:"scale",xPercent:150,yPercent:50});});
+test("transform hit radii scale with screen zoom and limit overlap",()=>{near(transformHandleRadius(300,200,1,true),22);near(transformHandleRadius(300,200,2,true)*2,22);near(transformHandleRadius(300,200,1,false),12.5);assert.ok(transformHandleRadius(20,20,1,true)<5);assert.throws(()=>transformHandleRadius(10,10,0,true));});

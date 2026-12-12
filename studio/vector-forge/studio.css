@@ -358,3 +358,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* ICE-03E opacity preview slider; numeric input remains available. */
 .layer-live-opacity{grid-column:1/-1;display:grid;gap:3px;min-width:0}.layer-live-opacity input[type=range]{width:100%;min-height:44px;touch-action:pan-y}.layer-opacity-controls>.hint{grid-column:1/-1;margin:0}
+
+/* ICE transform feedback and snapping increments. */
+.transform-bar select{width:auto;min-width:48px}.transform-bar #transform-feedback{font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap;flex:none}.transform-bar #transform-feedback:empty{display:none}

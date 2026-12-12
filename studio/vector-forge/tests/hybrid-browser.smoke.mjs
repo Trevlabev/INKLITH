@@ -14,6 +14,17 @@ try{
  await page.mouse.move(b.x+b.width*.3,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.65,b.y+b.height*.6,{steps:8});await page.mouse.up();
  await page.locator("#status").filter({hasText:"Raster pigment applied."}).waitFor({state:"attached"});
  const painted=await layer.getAttribute("href");assert.notEqual(painted,initial);
+ await page.locator('[data-tab="layers"]').click();
+ const rasterRow=page.locator('#object-list .object-row[data-layer-type="raster"]');assert.equal(await rasterRow.count(),1);await rasterRow.click();
+ await page.locator("#layer-raster-inspector").waitFor({state:"visible"});
+ await page.locator("#layer-raster-name").fill("Hybrid painted layer");await page.locator("#layer-raster-name").press("Tab");
+ assert.match(await rasterRow.textContent(),/Hybrid painted layer/);
+ await page.locator("#layer-raster-protect").check();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);
+ await page.locator('[data-tab="brush"]').click();await page.locator("#raster-paint-mode").click();
+ const guard=await canvas.boundingBox();await page.mouse.click(guard.x+guard.width*.5,guard.y+guard.height*.5);
+ await page.locator("#status").filter({hasText:"Raster paint protected"}).waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted,"protected pigment cannot be changed");
+ await page.locator('[data-tab="layers"]').click();await rasterRow.click();await page.locator("#layer-raster-protect").uncheck();
+ await page.locator('[data-tab="brush"]').click();
  await page.locator("#rotate-right").click();assert.equal(await page.locator("#rotation-value").textContent(),"15°");assert.equal(await layer.getAttribute("href"),painted);await page.locator("#rotate-left").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");await page.locator("#rotate-left").click();await page.locator("#fit").click();assert.equal(await page.locator("#rotation-value").textContent(),"0°");assert.equal(await layer.getAttribute("href"),painted);
  await page.locator("#raster-mask-add").click();const mask=page.locator('#stage mask > image[data-vf-raster="mask"]');await mask.waitFor({state:"attached"});const maskStart=await mask.getAttribute("href");
  await page.locator("#raster-mask-target").selectOption("mask");await page.locator("#raster-erase-mode").click();

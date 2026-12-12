@@ -197,7 +197,7 @@ export function installExperience(doc=document){
  $("object-list").after(selectedActions);
  let selectedID="";
  function syncLayerActions(){
-  const selectedRow=$("object-list")?.querySelector('.object-row[aria-pressed="true"]'),id=selectedRow?.dataset.objectId||"";
+  const selectedRow=$("object-list")?.querySelector('.object-row[data-layer-type="vector"][aria-pressed="true"]'),id=selectedRow?.dataset.objectId||"";
   const enabled=body.classList.contains("experience");selectedActions.hidden=!enabled||!id;
   if(!id){selectedID="";return;}
   const source=$("component-name"),name=selectedRow.lastElementChild?.textContent||"Selected component";

@@ -195,6 +195,21 @@ export function installExperience(doc=document){
  const commandButtons=layerCommands.map(([label,id])=>{const b=button(label,()=>{if(!selectedID)return;if(id==="remove"&&!window.confirm("Delete the selected component? Undo can restore it."))return;if(id==="move-mode")tool(id);else invoke(id);});b.dataset.layerCommand=id;layerButtons.append(b);return {b,id};});
  selectedActions.append(layerName,renameRow,layerButtons);
  $("object-list").after(selectedActions);
+ const layerSwitch=$("layer-view-switch"),layerDescription=$("layer-view-description"),artisticObjects=$("layer-artistic-objects"),propertyLinks=$("layer-property-links");
+ let layerView="layers";
+ // Keep the canonical controls in place. The three views only change presentation.
+ const stackNodes=[$("layer-add-vector").parentElement,layerPanel.querySelector('[data-jump="brush"]'),layerPanel.querySelector(".layer-browser-tools"),$("object-list").previousElementSibling,$("object-list"),layerPanel.querySelector(".ik-empty-layers"),$("layer-show-all").parentElement].filter(Boolean);
+ for(const n of stackNodes)n.classList.add("ice-stack-only");
+ selectedActions.classList.add("ice-selected-controls");$("layer-raster-inspector").classList.add("ice-selected-controls");$("layer-opacity-controls").classList.add("ice-selected-controls");$("layer-geometry").classList.add("ice-selected-controls");
+ const viewDescriptions={layers:"Manage front-to-back paint order, visibility, locks and quick edits.",objects:"Organize logical objects without moving artwork. Select members in Layers and manage hierarchy here.",properties:"Edit the current vector or raster selection; advanced controls open the corresponding workspace."};
+ function setLayerView(view){
+  if(!Object.hasOwn(viewDescriptions,view))return;layerView=view;layerPanel.dataset.layerView=view;
+  $("layer-view-heading").textContent=({layers:"Layers",objects:"Objects",properties:"Properties"})[view];layerDescription.textContent=viewDescriptions[view];
+  for(const b of layerSwitch.querySelectorAll("[data-layer-view]"))b.setAttribute("aria-pressed",String(b.dataset.layerView===view));
+  propertyLinks.hidden=view!=="properties";if(view==="objects")artisticObjects.open=true;
+ }
+ for(const b of layerSwitch.querySelectorAll("[data-layer-view]"))b.onclick=()=>setLayerView(b.dataset.layerView);
+ function syncLayerViews(enabled){layerSwitch.hidden=layerDescription.hidden=!enabled;if(enabled)setLayerView(layerView);else{delete layerPanel.dataset.layerView;$("layer-view-heading").textContent="Layers & objects";propertyLinks.hidden=true;}}
  let selectedID="";
  function syncLayerActions(){
   const selectedRow=$("object-list")?.querySelector('.object-row[data-layer-type="vector"][aria-pressed="true"]'),id=selectedRow?.dataset.objectId||"";
@@ -488,7 +503,7 @@ export function installExperience(doc=document){
  }
  function setEnabled(enabled){
   body.classList.toggle("experience",enabled);bar.hidden=!enabled;toggle.textContent=enabled?"Return to classic interface":"Try canvas-first interface";
-  foldBatch(enabled);
+  foldBatch(enabled);syncLayerViews(enabled);
   if(enabled){if(currentDestination(body.dataset.activeWorkspace)==="illustrate")inspector(false);sync();}
   else{closeMenus();syncBrushLibrary();rail.hidden=true;body.classList.remove("experience-view-controls");}
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();

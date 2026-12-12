@@ -66,6 +66,16 @@ try{
   assert.notDeepEqual(after,before,"reorder changes stacking");assert.deepEqual([...after].sort(),[...before].sort(),"reorder preserves IDs");
   await page.evaluate(()=>document.getElementById("undo").click());
   assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"reorder is undoable");
+  await page.locator("#object-list .object-row").first().click();
+  await page.locator('#layer-view-switch [data-layer-view="properties"]').click();assert.equal(await page.locator("#object-list").isVisible(),false);assert.ok(await page.locator("#experience-layer-actions").isVisible());assert.ok(await page.locator("#layer-property-links").isVisible());
+  await page.locator('#layer-view-switch [data-layer-view="objects"]').click();assert.ok(await page.locator("#logical-tree").isVisible());assert.equal(await page.locator("#experience-layer-actions").isVisible(),false);
+  await page.locator("#logical-name").fill("ICE logical child");await page.locator("#logical-create").click();
+  const child=page.locator('.logical-tree-select').filter({hasText:"ICE logical child"});assert.equal(await child.count(),1);
+  await child.click();await page.locator("#logical-parent-name").fill("ICE logical parent");await page.locator("#logical-wrap").click();
+  const parent=page.locator('.logical-tree-entry').filter({has:page.locator('.logical-tree-select').filter({hasText:"ICE logical parent"})}).first();
+  assert.equal(await child.count(),1);assert.ok(await parent.locator(".logical-tree-children").count());await parent.locator(".logical-tree-expand").first().click();assert.equal(await child.isVisible(),false);await parent.locator(".logical-tree-expand").first().click();assert.ok(await child.isVisible());
+  await page.locator('#layer-view-switch [data-layer-view="layers"]').click();assert.ok(await page.locator("#object-list").isVisible());
+  assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"semantic tree does not change paint order");
   await open("experience-mode");await page.locator('[data-destination="gallery"]').click();
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());

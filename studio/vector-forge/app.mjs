@@ -490,11 +490,31 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    }
   }catch(e){$("logical-spatial-status").textContent=e.message;}finally{host.remove();}
  };
+ const collapsedLogicalGroups=new Set();let logicalTreeProject=null;
+ function renderLogicalTree(groups,selectedGroup){
+  const host=$("logical-tree");
+  if(logicalTreeProject!==state.id){collapsedLogicalGroups.clear();logicalTreeProject=state.id;}
+  const children=new Map();for(const g of groups){const p=g.parentId??null;if(!children.has(p))children.set(p,[]);children.get(p).push(g);}
+  const choose=g=>{const picker=$("logical-group");picker.value=g.id;picker.dispatchEvent(new Event("change",{bubbles:true}));};
+  const branch=g=>{
+   const entry=document.createElement("div");entry.className="logical-tree-entry";entry.dataset.logicalId=g.id;
+   const nested=children.get(g.id)||[],row=document.createElement("div");row.className="logical-tree-row";entry.append(row);
+   const exp=document.createElement("button");exp.type="button";exp.className="logical-tree-expand";exp.textContent=nested.length?(collapsedLogicalGroups.has(g.id)?"▸":"▾"):"·";exp.disabled=!nested.length;
+   exp.setAttribute("aria-label",(collapsedLogicalGroups.has(g.id)?"Expand ":"Collapse ")+g.name);exp.setAttribute("aria-expanded",String(nested.length>0&&!collapsedLogicalGroups.has(g.id)));
+   const pick=document.createElement("button");pick.type="button";pick.className="logical-tree-select";pick.dataset.logicalSelect=g.id;pick.setAttribute("aria-pressed",String(g.id===selectedGroup));
+   const name=document.createElement("strong"),meta=document.createElement("small");name.textContent=g.name;meta.textContent=g.kind+" · "+g.members.length+" direct"+(nested.length?" · "+nested.length+" child"+(nested.length===1?"":"ren"):"");
+   pick.append(name,meta);pick.onclick=()=>choose(g);row.append(exp,pick);
+   if(nested.length){const sub=document.createElement("div");sub.className="logical-tree-children";sub.hidden=collapsedLogicalGroups.has(g.id);for(const child of nested)sub.append(branch(child));entry.append(sub);exp.onclick=()=>{if(collapsedLogicalGroups.has(g.id))collapsedLogicalGroups.delete(g.id);else collapsedLogicalGroups.add(g.id);sub.hidden=collapsedLogicalGroups.has(g.id);exp.textContent=sub.hidden?"▸":"▾";exp.setAttribute("aria-expanded",String(!sub.hidden));exp.setAttribute("aria-label",(sub.hidden?"Expand ":"Collapse ")+g.name);};}
+   return entry;
+  };
+  host.replaceChildren();if(!groups.length){const empty=document.createElement("p");empty.className="hint";empty.textContent="No logical objects yet. Select source components in Layers, then create an object below.";host.append(empty);return;}
+  for(const root of children.get(null)||[])host.append(branch(root));
+ }
  function refreshLogicalGroups(svg,preferred){
   refreshSemanticSpatial();
   const registry=logicalRegistry(svg),picker=$("logical-group"),prior=preferred??(logicalProject===state.id?picker.value:""),groups=logicalGroupRows(registry);
   logicalProject=state.id;picker.replaceChildren(new Option("Select logical object…",""),...groups.map(g=>new Option("— ".repeat(g.depth)+g.name+" · "+g.kind,g.id)));
-  picker.value=groups.some(g=>g.id===prior)?prior:"";
+  picker.value=groups.some(g=>g.id===prior)?prior:"";renderLogicalTree(groups,picker.value);
   const group=groups.find(g=>g.id===picker.value),key=group?JSON.stringify([state.id,group.id,group.name,group.kind,group.parentId??null]):null;
   const members=group?logicalDescendantMembers(registry,group.id):[],parent=$("logical-parent"),currentParent=group?.parentId??"",oldParent=parent.value;
   parent.replaceChildren(new Option("Top level / no parent",""),...groups.filter(g=>g.id!==group?.id).map(g=>new Option("— ".repeat(g.depth)+g.name,g.id)));

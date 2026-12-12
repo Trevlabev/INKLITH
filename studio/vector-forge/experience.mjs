@@ -51,6 +51,10 @@ export function brushLibraryCategory(name){
  if(/grain|texture|scatter|fabric|surface/.test(n))return "Texture";
  return "Other tips";
 }
+export function clampInkPanel(x,y,w,h,vw,vh){
+ const clamp=(n,max)=>Math.max(8,Math.min(Number.isFinite(n)?n:8,Math.max(8,max-8)));
+ return {x:clamp(x,vw-w),y:clamp(y,vh-h)};
+}
 export const QUICK_ACTIONS=Object.freeze([
  {id:"select",label:"Select",kind:"tool",target:"select-mode"},
  {id:"draw",label:"Draw",kind:"tool",target:"draw-mode"},
@@ -162,12 +166,39 @@ export function installExperience(doc=document){
  const saturation=make("input"),value=make("input");for(const [el,label] of [[saturation,"Ink saturation"],[value,"Ink brightness"]]){el.type="range";el.min="0";el.max="100";el.step=".1";el.setAttribute("aria-label",label);}
  const nativeColor=make("input");nativeColor.type="color";nativeColor.setAttribute("aria-label","Exact ink color");
  const hex=make("output","experience-hex");colorPreview.append(nativeColor,hex);
+ const inkHeader=make("div","experience-ink-header"),inkHandle=button("Colors",()=>{},"experience-ink-handle"),inkPin=button("Pin",()=>{inkPinned=!inkPinned;inkPin.setAttribute("aria-pressed",String(inkPinned));inkPin.textContent=inkPinned?"Unpin":"Pin";}),inkClose=button("Close",()=>{ink.d.open=false;ink.s.focus();});
+ inkHandle.setAttribute("aria-label","Move color panel with arrow keys");inkPin.setAttribute("aria-pressed","false");inkClose.setAttribute("aria-label","Close color panel");inkHeader.append(inkHandle,inkPin,inkClose);
+ let inkPinned=false,inkPosition=null,inkDrag=null;
+ function positionInk(x,y){
+  if(phone()||!ink.d.open)return;const rect=ink.content.getBoundingClientRect(),p=clampInkPanel(x,y,rect.width,rect.height,innerWidth,innerHeight);
+  inkPosition=p;ink.content.style.setProperty("--ink-left",p.x+"px");ink.content.style.setProperty("--ink-top",p.y+"px");ink.content.classList.add("experience-ink-moved");
+ }
+ inkHandle.addEventListener("pointerdown",e=>{if(phone()||e.button!==0)return;const r=ink.content.getBoundingClientRect();inkDrag={id:e.pointerId,x:e.clientX-r.x,y:e.clientY-r.y};inkHandle.setPointerCapture(e.pointerId);e.preventDefault();});
+ inkHandle.addEventListener("pointermove",e=>{if(inkDrag?.id===e.pointerId)positionInk(e.clientX-inkDrag.x,e.clientY-inkDrag.y);});
+ for(const event of ["pointerup","pointercancel","lostpointercapture"])inkHandle.addEventListener(event,e=>{if(inkDrag?.id===e.pointerId)inkDrag=null;});
+ inkHandle.addEventListener("keydown",e=>{const d={ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,-16],ArrowDown:[0,16]}[e.key];if(!d||phone())return;e.preventDefault();const r=ink.content.getBoundingClientRect();positionInk(r.x+d[0],r.y+d[1]);});
+ const resetInk=button("Reset panel position",()=>{inkPosition=null;ink.content.classList.remove("experience-ink-moved");});
+ window.addEventListener("resize",()=>{if(inkPosition&&ink.d.open&&!phone())positionInk(inkPosition.x,inkPosition.y);});
+ ink.d.addEventListener("toggle",()=>{if(ink.d.open&&inkPosition&&!phone())positionInk(inkPosition.x,inkPosition.y);});
+ const exactHex=make("input");exactHex.type="text";exactHex.maxLength=7;exactHex.setAttribute("aria-label","Ink HEX value");
+ const rgbFields=["Red","Green","Blue"].map(name=>{const field=make("input");field.type="number";field.min="0";field.max="255";field.step="1";field.setAttribute("aria-label","Ink "+name);return field;});
+ const rgbBox=make("div","experience-ink-rgb"),colorError=make("p","hint");colorError.setAttribute("role","status");
+ for(const [i,name] of ["R","G","B"].entries()){const l=make("label","",name);l.append(rgbFields[i]);rgbBox.append(l);}
+ const recentBox=make("div","experience-swatches"),previousButton=button("Previous color",()=>{if(previousInk)applyInkChoice(previousInk);});
+ let recentInk=[],previousInk=null;
+ try{const raw=JSON.parse(localStorage.getItem("inklith.recent-ink.v1")||"[]");if(Array.isArray(raw))recentInk=[...new Set(raw.filter(c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)))].slice(0,8);}catch{}
+ function renderRecent(){recentBox.replaceChildren();for(const c of recentInk){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Recent ink "+c);recentBox.append(b);}previousButton.disabled=!previousInk;previousButton.style.borderColor=previousInk||"";}
+ function rememberInk(c){recentInk=[c,...recentInk.filter(x=>x!==c)].slice(0,8);try{localStorage.setItem("inklith.recent-ink.v1",JSON.stringify(recentInk));}catch{}renderRecent();}
+ function applyInkChoice(c){if(!inkSource)return;const prior=lastInk;setInk(c);if(prior&&prior!==c)previousInk=prior;rememberInk(c);}
+ exactHex.addEventListener("change",()=>{const c=exactHex.value.trim().toLowerCase();if(!/^#[0-9a-f]{6}$/.test(c)){colorError.textContent="Enter a six-digit HEX color including #.";return;}colorError.textContent="";applyInkChoice(c);});
+ for(const field of rgbFields)field.addEventListener("change",()=>{const values=rgbFields.map(f=>Number(f.value));if(rgbFields.some(f=>!f.value.trim())||values.some(v=>!Number.isInteger(v)||v<0||v>255)){colorError.textContent="RGB channels must be integers from 0 to 255.";return;}colorError.textContent="";applyInkChoice("#"+values.map(v=>v.toString(16).padStart(2,"0")).join(""));});
+
  const labeled=(label,el)=>{const l=make("label","experience-field",label);l.append(el);return l;};
- ink.content.append(make("h3","","Ink color"),sv,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview);
- const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>setInk(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,button("Advanced color & palettes",()=>route("color")));
+ ink.content.append(inkHeader,sv,labeled("Hue",hue),labeled("Saturation",saturation),labeled("Brightness",value),colorPreview,labeled("HEX",exactHex),rgbBox,colorError,previousButton);
+ const palette=make("div","experience-swatches");for(const c of ["#16151d","#f3efe8","#32b9af","#8756c9","#f26c48","#ca9c54","#536d55","#ffffff"]){const b=button("",()=>applyInkChoice(c));b.style.backgroundColor=c;b.setAttribute("aria-label","Ink "+c);palette.append(b);}ink.content.append(palette,make("h3","","Recent colors"),recentBox,resetInk,button("Advanced color & palettes",()=>route("color")));renderRecent();
  let inkSource=null,inkHSV=[0,0,0],lastInk=null;
  function renderInk(){
-  const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();
+  const [h,s,v]=inkHSV,c=hsvToHex(h,s,v);swatch.style.backgroundColor=c;sv.style.setProperty("--ink-hue","hsl("+h+" 100% 50%)");dot.style.left=(s*100)+"%";dot.style.top=((1-v)*100)+"%";hue.value=h;saturation.value=s*100;value.value=v*100;nativeColor.value=c;hex.textContent=c.toUpperCase();exactHex.value=c;rgbFields.forEach((f,i)=>f.value=parseInt(c.slice(1+i*2,3+i*2),16));
  }
  function setInk(c,coordinates=null){
   const src=inkSource&&$(inkSource);if(!src)return;
@@ -176,7 +207,7 @@ export function installExperience(doc=document){
  }
  function adjustInk(){const coords=[Number(hue.value),Number(saturation.value)/100,Number(value.value)/100];setInk(hsvToHex(...coords),coords);}
  for(const el of [hue,saturation,value])el.addEventListener("input",adjustInk);
- nativeColor.addEventListener("input",()=>setInk(nativeColor.value));
+ nativeColor.addEventListener("change",()=>applyInkChoice(nativeColor.value));
  let colorPointer=null;
  function pointInk(e){const rect=sv.getBoundingClientRect();if(!rect.width||!rect.height)return;const clamp=n=>Math.max(0,Math.min(1,n)),coords=[inkHSV[0],clamp((e.clientX-rect.left)/rect.width),1-clamp((e.clientY-rect.top)/rect.height)];setInk(hsvToHex(...coords),coords);}
  sv.addEventListener("pointerdown",e=>{if(e.button!==0||colorPointer!==null)return;colorPointer=e.pointerId;sv.setPointerCapture(e.pointerId);pointInk(e);});
@@ -595,7 +626,7 @@ export function installExperience(doc=document){
   syncLayerActions();syncGallery();syncShortcuts();syncDirectorLayout();syncBodyLayout();syncProductionLayout();
   window.dispatchEvent(new Event("resize"));
  }
- doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target))closeMenus();});
+ doc.addEventListener("pointerdown",e=>{if(openMenu&&!openMenu.contains(e.target)){if(openMenu===ink.d&&inkPinned&&e.target.closest?.("#viewport"))return;closeMenus();}});
  doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&openMenu){closeMenus(true);return;}if(e.ctrlKey||e.metaKey||e.altKey||e.repeat||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]")||quickHost.hidden)return;
   const key=e.key.toLowerCase();
   if(key==="q"){e.preventDefault();const wasOpen=shortcut.d.open;closeMenus();shortcut.d.open=!wasOpen;if(!wasOpen)shortcut.s.focus();return;}

@@ -45,6 +45,7 @@ try{
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
   await page.locator('#experience-shortcuts [data-slot="1"]').click();
+  assert.ok(await page.locator("#selection-bar").isVisible());await page.locator("#selection-all").click();assert.ok(parseInt(await page.locator("#selection-count").textContent())>0);await page.locator("#selection-transform").click();assert.ok(await page.locator("#transform-bar").isVisible());assert.equal(await page.locator("#selection-bar").isVisible(),false);await page.locator("#transform-uniform").click();assert.equal(await page.locator("#transform-lock").isChecked(),true);await page.locator("#transform-freeform").click();assert.equal(await page.locator("#transform-lock").isChecked(),false);await page.locator('[data-transform-command="flip-x"]').click();await page.locator("#experience-rail-undo").click();await page.locator("#transform-done").click();await page.locator("#selection-all").click();
   await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
   assert.equal(await page.locator("#experience-layer-actions").isVisible(),false,"compact stack hides advanced actions");
   const selectedMore=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')}).locator(".object-more");await selectedMore.click();

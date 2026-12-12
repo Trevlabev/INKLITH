@@ -35,6 +35,31 @@ export function transformHandleRadius(width,height,scale,coarse=false){
  return Math.min(coarse?22:12.5,Math.max(3,spacing*.46))/scale;
 }
 export function svgMatrix(m){if(m.length!==6||!m.every(x=>Number.isFinite(x)&&Math.abs(x)<=1e9))throw Error("Transform outside supported range");return "matrix("+m.map(n=>Number(n.toFixed(9))).join(" ")+")";}
+// Object-area selection deliberately tests source bounding-box centers, not pixel masks.
+export function objectAreaContains(kind,points,b){
+ if(!Array.isArray(points)||points.length<2||!points.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))||!b||![b.x,b.y,b.width,b.height].every(Number.isFinite))return false;
+ const p={x:b.x+b.width/2,y:b.y+b.height/2},r=bounds(kind==="lasso"?points:[points[0],points.at(-1)]);
+ if(kind==="rectangle")return p.x>=r.x&&p.x<=r.x+r.width&&p.y>=r.y&&p.y<=r.y+r.height;
+ if(kind==="ellipse")return r.width>0&&r.height>0&&((p.x-r.x-r.width/2)/(r.width/2))**2+((p.y-r.y-r.height/2)/(r.height/2))**2<=1;
+ if(kind!=="lasso"||points.length<3)return false;
+ let inside=false;for(let i=0,j=points.length-1;i<points.length;j=i++){const a=points[i],c=points[j];if((a.y>p.y)!==(c.y>p.y)&&p.x<(c.x-a.x)*(p.y-a.y)/(c.y-a.y)+a.x)inside=!inside;}return inside;
+}
+export function combineObjectSelection(prior,hits,op){
+ const result=new Set(op==="replace"?[]:prior);
+ for(const id of hits)if(op==="remove")result.delete(id);else result.add(id);return [...result];
+}
+export function toolbarTransformMatrix(kind,b,viewBox){
+ if(!b||![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0)throw Error("Invalid selection bounds");
+ const pivot={x:b.x+b.width/2,y:b.y+b.height/2};
+ if(kind==="flip-x"||kind==="flip-y")return flipMatrix(b,kind==="flip-x"?"x":"y");
+ if(kind==="rotate45"){const a=Math.PI/4;return about([Math.cos(a),Math.sin(a),-Math.sin(a),Math.cos(a),0,0],pivot);}
+ if(kind==="fit"){
+  if(!Array.isArray(viewBox)||viewBox.length!==4||!viewBox.every(Number.isFinite)||viewBox[2]<=0||viewBox[3]<=0||Math.max(b.width,b.height)<=0)throw Error("Cannot fit this selection.");
+  const [x,y,w,h]=viewBox,s=Math.min(b.width?w/b.width:Infinity,b.height?h/b.height:Infinity);if(!Number.isFinite(s)||s<.0001||s>1000)throw Error("Fit scale outside supported range.");
+  return multiply(translation(x+w/2,y+h/2),multiply([s,0,0,s,0,0],translation(-pivot.x,-pivot.y)));
+ }
+ throw Error("Unknown transform command");
+}
 export function intersects(a,b){return a.x<=b.x+b.width&&a.x+a.width>=b.x&&a.y<=b.y+b.height&&a.y+a.height>=b.y;}
 
 // View-only rotation, in degrees, with shortest signed angular distance.

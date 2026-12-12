@@ -389,3 +389,28 @@ body.experience .experience-ink-rgb input{width:100%;min-width:0}
 
 /* ICE-10F: compact Actions categories, one visible group at a time. */
 body.experience #experience-view .experience-pop{gap:8px}body.experience .experience-action-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-bottom:1px solid var(--edge);padding-bottom:6px}body.experience .experience-action-tabs button{min-width:0;min-height:44px;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;font-size:12px;padding:5px}body.experience .experience-action-section{display:grid;gap:5px;min-width:0}body.experience .experience-action-section>.hint{line-height:1.5;margin:4px 2px}body.experience .experience-action-section>label{min-width:0}body.experience .experience-action-section select{max-width:100%;min-height:44px}body.experience .experience-action-section button{min-height:44px}
+
+/* Illustrate 2.0 contextual canvas controls. Legacy transform controls remain unchanged in Classic. */
+.i2-selection-bar,.i2-transform-modes,.i2-transform-commands{display:none}
+@media screen{
+body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){
+ position:absolute;grid-row:auto!important;left:70px;right:8px;bottom:8px;z-index:12;width:auto;max-width:780px;margin-inline:auto;
+ display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:4px;padding:6px;
+ border:1px solid var(--edge);border-radius:12px;background:var(--panel);box-shadow:0 6px 20px var(--shadow);overflow:auto;max-height:42%;font-size:12px
+}
+body.experience.experience-rail-right[data-active-workspace=studio] .workspace>#selection-bar,body.experience.experience-rail-right[data-active-workspace=studio] .workspace>#transform-bar{left:8px;right:70px}
+body.experience .i2-selection-methods,body.experience .i2-selection-operations,body.experience .i2-transform-modes,body.experience .i2-transform-commands{display:flex;gap:3px;align-items:center;overflow-x:auto;flex:none}
+body.experience #selection-bar button,body.experience #transform-bar button{min-height:44px;white-space:nowrap;padding:6px 10px;flex:none}
+body.experience #selection-bar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
+body.experience #selection-bar select{min-height:44px}
+body.experience #selection-count{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+body.experience #transform-bar>strong{display:none}
+body.experience #transform-bar>label{display:inline-flex;min-height:30px;flex:none}
+body.experience #transform-bar>label:has(#transform-lock){display:none}
+body.experience #transform-bar #transform-status{display:block}
+body.experience #transform-bar .i2-transform-modes button{flex:1}
+body.experience[data-active-workspace=studio] .workspace:has(#selection-bar:not([hidden])) .viewport,body.experience[data-active-workspace=studio] .workspace:has(#transform-bar:not([hidden])) .viewport{padding-bottom:108px}
+}
+@media screen and (max-width:600px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:4px;max-height:40%;}body.experience #selection-bar button,body.experience #transform-bar button{padding:5px 8px;font-size:11px}}
+@media screen and (max-height:520px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:58px;max-height:45%}}
+@media print{#selection-bar{display:none!important}}

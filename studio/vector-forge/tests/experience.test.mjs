@@ -57,3 +57,6 @@ test("Production intent groups expose existing exporters without promising unava
  assert.ok(ids.includes("export-motion")&&ids.includes("export-complete"));
  assert.ok(!ids.includes("export-jpeg"));
 });
+
+import {brushLibraryCategory} from "../experience.mjs";
+test("brush library categories classify names without inventing assets",()=>{for(const [name,group] of [["Round ink","Inking"],["soft-airbrush-01","Soft paint"],["stipple-01","Tattoo & stipple"],["bristle-02","Painting"],["graphite pencil","Sketching"],["fabric texture","Texture"],["unclassified","Other tips"]])assert.equal(brushLibraryCategory(name),group);});

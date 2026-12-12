@@ -844,6 +844,17 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   }catch(error){brushStatus("Brush stroke not applied: "+error.message);}
   finally{cancelBrush();}
  }
+ // Library previews are standardized, local vector-brush samples, not project edits.
+ document.addEventListener("inklith-brush-card-preview",e=>{
+  const c=e.target;if(!(c instanceof HTMLCanvasElement)||!c.closest("#experience-brush-cards")||c.width!==192||c.height!==48)return;
+  const id=c.dataset.tipId||"",tip=assetById(id);if(id&&tip?.kind!=="brush")return;
+  let session;try{
+   const s=brushSettings({...tipDefaults(tip),size:26,opacity:tip?.coreBehavior?.opacity??1,pressureSize:true});
+   session=createBrushSession({vb:[0,0,192,48],tip,grain:null,settings:s,color:"#f2f3f4"});
+   for(let i=0;i<=30;i++){const t=i/30;session.add({x:17+158*t,y:24+7*Math.sin(t*2*Math.PI),p:.25+.75*Math.sin(t*Math.PI),tiltX:25,tiltY:10});}
+   const img=new Image();img.onload=()=>{if(!c.isConnected)return;const ctx=c.getContext("2d");if(!ctx)return;ctx.clearRect(0,0,c.width,c.height);ctx.globalAlpha=s.opacity;ctx.drawImage(img,0,0,c.width,c.height);ctx.globalAlpha=1;c.dataset.preview="ready";};img.onerror=()=>{c.dataset.preview="unavailable";};img.src=session.preview();
+  }catch{c.dataset.preview="unavailable";}finally{session?.dispose();}
+ });
  function showBrushSample(){
   if(!$("brush-sample"))return;const generation=++brushSampleGeneration,tip=assetById($("asset-pen-tip").value),grain=assetById($("asset-pen-grain").value),s=currentBrushSettings(),color=$("brush-color").value;
   const info=$("brush-tip-info");info.textContent=(tip?tip.name+" · "+tip.size+" × "+tip.size+" alpha mask":"Round ink · generated soft-edge tip")+(grain?" · grain: "+grain.name:"");
@@ -914,8 +925,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");
+ function tipDefaults(tip){return tip?.coreBehavior?{spacing:tip.coreBehavior.spacing,flow:1,rotation:tip.coreBehavior.rotation==="stroke-direction"?"direction":"fixed",scatter:tip.coreBehavior.scatter,rotationJitter:0}:brushPreset(tip?.name||"");}
  function applyTipDefaults(){
-  const tip=assetById($("asset-pen-tip").value),p=tip?.coreBehavior?{spacing:tip.coreBehavior.spacing,flow:1,rotation:tip.coreBehavior.rotation==="stroke-direction"?"direction":"fixed",scatter:tip.coreBehavior.scatter,rotationJitter:0}:brushPreset(tip?.name||"");if(tip?.coreBehavior)$("brush-opacity").value=Math.round(tip.coreBehavior.opacity*100);
+  const tip=assetById($("asset-pen-tip").value),p=tipDefaults(tip);if(tip?.coreBehavior)$("brush-opacity").value=Math.round(tip.coreBehavior.opacity*100);
   $("brush-spacing").value=p.spacing*100;$("brush-flow").value=p.flow*100;$("brush-rotation").value=p.rotation;$("brush-scatter").value=p.scatter*100;$("brush-spin-jitter").value=p.rotationJitter;
   showBrushSample();brushStatus("Loaded recommended dynamics for "+(tip?.name||"Round ink")+". Adjust any parameter to customize.");
  }

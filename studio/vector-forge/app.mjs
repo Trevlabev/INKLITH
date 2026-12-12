@@ -273,6 +273,45 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("layer-search").oninput=filterLayerRows;
  $("layer-expand-all").onclick=()=>{collapsedLayerGroups.clear();filterLayerRows();};
  $("layer-collapse-all").onclick=()=>{for(const section of $("object-list").querySelectorAll(".object-section"))collapsedLayerGroups.add(section.dataset.groupKey);filterLayerRows();};
+ // Reorder within a contiguous run of editable siblings; never reparent or move baked geometry.
+ function reorderComponent(id,targetId,side){
+  try{
+   if(!id||!targetId||id===targetId)return false;
+   const svg=parse(state.svg),source=lookup(svg,id),target=lookup(svg,targetId),editable=new Set(regions(svg));
+   if(!source||!target||!editable.has(source)||!editable.has(target)||source.parentNode!==target.parentNode)throw Error("Reorder components within the same source group.");
+   const parent=source.parentNode,order=[...parent.children],a=order.indexOf(source),b=order.indexOf(target),span=order.slice(Math.min(a,b),Math.max(a,b)+1);
+   const owned=new Set([...svg.querySelectorAll("[data-vf-owner]")].map(g=>g.getAttribute("data-vf-owner")));
+   if(span.some(el=>!editable.has(el)||el.closest("[data-vf-owner]")||owned.has(el.id)))throw Error("Cannot move across a group, raster layer or baked material boundary.");
+   // List order is reversed SVG paint order: above means later in the SVG.
+   const anchor=side==="above"?target.nextSibling:target;
+   if(anchor===source||source.nextSibling===anchor)return false;
+   parent.insertBefore(source,anchor);
+   commit({...state,svg:serial(parse(serial(svg)))},selected);status("Component reordered. Undo restores the prior stacking order.");return true;
+  }catch(e){status(e.message);return false;}
+ }
+ function stepComponent(id,direction){
+  const svg=parse(state.svg),el=lookup(svg,id),other=direction==="above"?el?.nextElementSibling:el?.previousElementSibling;
+  if(!other){status("Component is already at the edge of its group.");return;}
+  reorderComponent(id,other.id,direction);
+ }
+ let layerReorderDrag=null;
+ function bindLayerReorder(handle,id){
+  handle.addEventListener("pointerdown",e=>{
+   if(e.button!==0||layerReorderDrag)return;e.preventDefault();e.stopPropagation();
+   layerReorderDrag={pointer:e.pointerId,id,project:state.id,source:state.svg,startY:e.clientY,target:null,side:null};handle.setPointerCapture(e.pointerId);
+  });
+  const clear=()=>{for(const r of $("object-list").querySelectorAll(".object-drop-above,.object-drop-below"))r.classList.remove("object-drop-above","object-drop-below");};
+  handle.addEventListener("pointermove",e=>{
+   const g=layerReorderDrag;if(!g||g.pointer!==e.pointerId)return;e.preventDefault();clear();g.target=null;
+   if(Math.abs(e.clientY-g.startY)<8)return;
+   const row=document.elementFromPoint(e.clientX,e.clientY)?.closest(".object-entry");
+   if(!row||!$("object-list").contains(row))return;const target=row.querySelector(".object-row")?.dataset.objectId;
+   if(!target||target===g.id)return;const rect=row.getBoundingClientRect();g.target=target;g.side=e.clientY<rect.top+rect.height/2?"above":"below";row.classList.add("object-drop-"+g.side);
+  });
+  const finish=(e,cancel=false)=>{const g=layerReorderDrag;if(!g||g.pointer!==e.pointerId)return;layerReorderDrag=null;clear();if(!cancel&&g.target&&g.project===state.id&&g.source===state.svg)reorderComponent(g.id,g.target,g.side);};
+  handle.addEventListener("pointerup",e=>finish(e));handle.addEventListener("pointercancel",e=>finish(e,true));handle.addEventListener("lostpointercapture",e=>finish(e,true));
+  handle.addEventListener("keydown",e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();stepComponent(id,e.key==="ArrowUp"?"above":"below");}});
+ }
  function renderObjectList(svg,list){
   if(layerProject!==state.id){layerSet.clear();collapsedLayerGroups.clear();$("layer-search").value="";layerProject=state.id;}
   const available=new Set(list.map(el=>el.id));for(const id of layerSet)if(!available.has(id))layerSet.delete(id);
@@ -285,7 +324,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const row=document.createElement("div");row.className="object-entry";row.dataset.search=(group.name+" "+label(el)+" "+el.localName).toLowerCase();
    const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};
    const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.title=(hidden?"Show":"Hide")+" component";
-   const icon=node("svg",{viewBox:"0 0 24 24",width:20,height:20,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});icon.append(node("path",{d:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"}),node("circle",{cx:12,cy:12,r:3}));if(hidden)icon.append(node("path",{d:"M3 3L21 21"}));eye.append(icon);eye.onclick=()=>toggleComponentVisibility(el.id);row.append(check,b,eye);section.append(row);
+   const icon=node("svg",{viewBox:"0 0 24 24",width:20,height:20,fill:"none",stroke:"currentColor","stroke-width":1.7,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});icon.append(node("path",{d:"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"}),node("circle",{cx:12,cy:12,r:3}));if(hidden)icon.append(node("path",{d:"M3 3L21 21"}));eye.append(icon);eye.onclick=()=>toggleComponentVisibility(el.id);const grip=document.createElement("button");grip.type="button";grip.className="object-reorder";grip.textContent="⋮⋮";grip.title="Drag to reorder, or use arrow keys";grip.setAttribute("aria-label","Reorder "+label(el));bindLayerReorder(grip,el.id);row.append(check,b,eye,grip);section.append(row);
   }
   target.replaceChildren(frag);filterLayerRows();$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
@@ -764,15 +803,44 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  $("name").onchange=()=>renameCurrentProject($("name").value);
  let renameOwner=null;
- $("rename-project").onclick=()=>{renameOwner=state.id;$("project-rename-input").value=state.name;$("project-rename-dialog").showModal();$("project-rename-input").focus();$("project-rename-input").select();};
+ let projectNameAction="rename",projectNameBusy=false;
+ function openProjectName(action){
+  if(projectNameBusy)return;renameOwner=state.id;projectNameAction=action;
+  $("project-rename-title").textContent=action==="new"?"Create named project":action==="copy"?"Save a project copy":"Rename project";
+  $("project-rename-input").value=action==="new"?"":action==="copy"?state.name+" copy":state.name;
+  $("project-rename-input").value=$("project-rename-input").value.slice(0,100);
+  $("project-rename-error").textContent="";$("project-rename-dialog").showModal();$("project-rename-input").focus();$("project-rename-input").select();
+ }
+ $("rename-project").onclick=()=>openProjectName("rename");
+ $("new-named-project").onclick=()=>openProjectName("new");
+ $("save-project-copy").onclick=()=>openProjectName("copy");
  $("project-rename-cancel").onclick=()=>$("project-rename-dialog").close();
- $("project-rename-form").onsubmit=e=>{e.preventDefault();if(renameOwner!==state.id){$("project-rename-dialog").close();status("Project changed; reopen Rename.");return;}const name=$("project-rename-input").value.trim();if(!name){$("project-rename-input").focus();return;}renameCurrentProject(name);$("project-rename-dialog").close();};
+ $("project-rename-form").onsubmit=async e=>{
+  e.preventDefault();if(projectNameBusy)return;
+  if(renameOwner!==state.id){$("project-rename-dialog").close();status("Project changed; reopen project action.");return;}
+  const name=$("project-rename-input").value.trim();if(!name){$("project-rename-input").focus();return;}
+  const action=projectNameAction,owner=state.id;
+  if(action==="rename"){renameCurrentProject(name);$("project-rename-dialog").close();return;}
+  projectNameBusy=true;const submit=$("project-rename-form").querySelector('[type="submit"]');submit.disabled=true;
+  try{
+   const source=structuredClone(state),session=documentSession,capture=documentCapture(source,session);capture.catch(()=>{});
+   // Save the current project first; never discard an unnamed draft when creating another.
+   const originalJob=draftQueue.catch(()=>{}).then(async()=>writeLocalDocument(await db(),await capture,{named:true}));draftQueue=originalJob;
+   const original=await originalJob;if(state.id!==owner||JSON.stringify(state)!==JSON.stringify(source))throw Error("Project changed while saving. Retry the action.");
+   const next=action==="new"?fresh(blank,name):{...original.artwork,id:uid(),name};
+   const doc=makeDocument(next,action==="copy"?{anatomy:original.anatomy,settings:original.settings}:{});
+   const newJob=draftQueue.catch(()=>{}).then(async()=>writeLocalDocument(await db(),doc,{named:true,draft:false}));draftQueue=newJob;await newJob;
+   if(action==="new"&&state.id===owner&&JSON.stringify(state)===JSON.stringify(source)){documentSeed=doc;replace(next);setPanel("layers");}
+   await library();$("project-rename-dialog").close();status(action==="new"?"Named project created and saved.":"Independent project copy saved; original remains open.");
+  }catch(err){status("Project action failed: "+err.message);$("project-rename-error").textContent=err.message;}
+  finally{projectNameBusy=false;submit.disabled=false;}
+ };
  $("component-name").onchange=()=>edit(el=>el.setAttribute("data-vf-label",$("component-name").value.slice(0,100)),"Component renamed.");
  $("add-shape").onclick=()=>{const svg=parse(state.svg),[x,y,w,h]=parseViewBox(svg.getAttribute("viewBox")),id=uid(),cx=x+w*.5,cy=y+h*.5;svg.append(node("ellipse",{id,cx,cy,rx:w*.13,ry:h*.09,fill:"#12a7b9",stroke:"#15151c","stroke-width":Math.min(w,h)*.015,"data-vf-label":"New ellipse"}));commit({...state,svg:serial(svg)},id);status("Ellipse added.");};
  $("duplicate").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");const c=cloneRegion(el),id=uid();c.id=id;c.setAttribute("data-vf-label",label(el)+" copy");const brush=brushTarget(svg,el.id);if(brush){const mask=brush.mask.cloneNode(true),mid=uid();mask.id=mid;defs(svg).append(mask);c.setAttribute("mask","url(#"+mid+")");}c.setAttribute("transform",moveTransform(el.getAttribute("transform"),8,8));el.parentNode.insertBefore(c,el.nextSibling);const effects={...state.effects};if(effects[selected])effects[id]={...effects[selected]};commit({...state,svg:serial(svg),effects},id);status("Component duplicated.");}catch(e){status(e.message);}};
  $("remove").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");el.remove();const effects={...state.effects};delete effects[selected];commit({...state,svg:serial(svg),effects},null);status("Region deleted. Undo to restore.");}catch(e){status(e.message);}};
- $("back").onclick=()=>edit(el=>{let prev=el.previousElementSibling;if(prev&&prev.localName!=="defs"&&prev.localName!=="title"&&prev.localName!=="desc")el.parentNode.insertBefore(el,prev);},"Region moved backward within group.");
- $("front").onclick=()=>edit(el=>{const next=el.nextElementSibling;if(next)el.parentNode.insertBefore(next,el);},"Region moved forward within group.");
+ $("back").onclick=()=>stepComponent(selected,"below");
+ $("front").onclick=()=>stepComponent(selected,"above");
  $("move").onclick=()=>edit(el=>el.setAttribute("transform",moveTransform(el.getAttribute("transform"),Number($("dx").value),Number($("dy").value))),"Region translated in parent coordinates.");
  $("apply-path").onclick=()=>edit(el=>{const d=$("path-data").value.trim();if(el.localName!=="path"||!/^M[0-9eE.,+\-\sMmLlHhVvCcSsQqTtAaZz]+$/i.test(d))throw Error("Enter a path beginning with M or m.");el.setAttribute("d",d);},"Path updated. Inspect the preview for geometry errors.");
  for(const k of ["fill","stroke"])$(k+"-color").oninput=()=>{$(k+"-value").value=$(k+"-color").value;};

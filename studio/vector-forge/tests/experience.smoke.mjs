@@ -52,6 +52,14 @@ try{
   await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
   await page.locator('[data-layer-command="duplicate"]').click();
   assert.ok((await page.locator('#object-list .object-row[aria-pressed="true"]').textContent()).includes("copy"));
+  // The copy is an adjacent sibling. Keyboard handle is the accessible counterpart to drag.
+  const before=await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId));
+  const activeRow=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')});
+  await activeRow.locator(".object-reorder").press("ArrowDown");
+  const after=await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId));
+  assert.notDeepEqual(after,before,"reorder changes stacking");assert.deepEqual([...after].sort(),[...before].sort(),"reorder preserves IDs");
+  await page.evaluate(()=>document.getElementById("undo").click());
+  assert.deepEqual(await page.locator("#object-list .object-row").evaluateAll(rows=>rows.map(r=>r.dataset.objectId)),before,"reorder is undoable");
   await open("experience-mode");await page.locator('[data-destination="gallery"]').click();
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);
   assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
@@ -61,6 +69,15 @@ try{
   await page.locator('[data-panel="project"] #import-svg').waitFor({state:"attached"});
   assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
   assert.ok(await page.locator("#stage svg").isVisible());
+  await open("experience-view");await page.getByRole("button",{name:"Save a copy",exact:true}).click();
+  await page.locator("#project-rename-input").fill("ICE independent copy");await page.locator("#project-rename-form button[type=submit]").click();await page.locator("#project-rename-dialog").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#project-heading").textContent(),"ICE named project");
+  assert.equal(await page.locator("#library .project-card strong").filter({hasText:"ICE independent copy"}).count(),1);
+  await open("experience-view");await page.getByRole("button",{name:"New named project",exact:true}).click();
+  await page.locator("#project-rename-input").fill("ICE new artwork");await page.locator("#project-rename-form button[type=submit]").click();await page.locator("#project-rename-dialog").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#project-heading").textContent(),"ICE new artwork");
+  assert.equal(await page.locator("#object-list .object-row").count(),0);
+  assert.equal(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count(),1);
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
   await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
   await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());

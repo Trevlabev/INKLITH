@@ -132,3 +132,7 @@ Exposed current project naming via title, canvas-first View menu and gallery; me
 
 ## ICE-03 layer browser increment — 2026-12-11
 Initial ICE quality run 48908119719 passed. Added bounded local source-geometry thumbnails (first 96; fallback swatches), searchable source-order groups, collapsible sections and expand/collapse all, direct eye controls preserving active selection, independent committed opacity and relocated selected controls. Existing group and batch commands retained; logical/physical hierarchy, IDs, paint order and schema unchanged. Browser regression extended for thumbnails, opacity, filtering and collapse. Full independent qualification pending; no release marker, paid AI, or production Lite change.
+
+
+## ICE-01B/C + ICE-03C candidate — 2026-12-11
+Prior ICE layer browser quality passed (48910490763). Named creation and independent Save a copy use existing atomic local document storage, preserve source project and copy anatomy/settings; copies remain local and do not switch active project. Gallery New artwork now prompts for name; quick draft remains available. Dedicated pointer drag grip and keyboard arrow reordering support contiguous editable siblings only, preserve IDs, and reject group/raster/baked-material boundaries; legacy forward/back use same guard. Browser regressions added for keyboard reorder/undo, named creation and copy. Full CI and physical touch drag remain outstanding. Comprehensive lock protection deliberately deferred pending edit-path audit. No release marker, paid AI, schema migration or production Lite change.

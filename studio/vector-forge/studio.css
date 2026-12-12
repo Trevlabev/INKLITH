@@ -340,3 +340,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
  body.phone-shell[data-phone-sheet=split].anatomy-workspace main{grid-template-rows:minmax(0,1fr) minmax(0,42%)}
  body.phone-shell #phone-sheet-handle{height:30px;min-height:30px}
 }
+
+/* ICE-01/03: visible naming and direct layer visibility. */
+#rename-project{justify-content:flex-start;min-width:0;max-width:100%;padding:3px 6px;background:transparent;border-color:transparent;min-height:44px}#rename-project strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#project-rename-dialog{width:min(420px,calc(100vw - 32px));max-width:100%;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:12px;padding:20px}#project-rename-dialog::backdrop{background:rgba(0,0,0,.55)}#project-rename-form{display:grid;gap:14px}#project-rename-form h2{margin:0}#project-rename-form input{width:100%}.object-visibility{flex:none;font-size:11px;padding:5px 8px;min-height:44px}.object-row{min-width:0}

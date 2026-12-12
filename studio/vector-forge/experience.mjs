@@ -127,7 +127,7 @@ export function installExperience(doc=document){
  const view=menu("experience-view","View");
  view.content.append(button("Fit artwork",()=>{invoke("fit");closeMenus();}),button("Rotate view left",()=>{invoke("rotate-left");closeMenus();}),button("Rotate view right",()=>{invoke("rotate-right");closeMenus();}),button("Reset rotation",()=>{invoke("rotate-reset");closeMenus();}),button("Canvas only",()=>{inspector(false);body.classList.remove("experience-view-controls");closeMenus();}),button("Show current controls",()=>{inspector(true);closeMenus();}),button("All canvas settings",()=>{body.classList.toggle("experience-view-controls");closeMenus();}));
  const zoom=make("label","","Zoom");const range=make("input");range.type="range";range.min="50";range.max="400";range.step=$("zoom")?.step||"1";range.setAttribute("aria-label","Canvas zoom");range.addEventListener("input",()=>{const src=$("zoom");if(src){src.value=range.value;src.dispatchEvent(new Event("input",{bubbles:true}));}});zoom.append(range);view.content.append(zoom);
- view.content.append(button("Save local",()=>{invoke("save");closeMenus();}),button("Export",()=>route("export",true,true)));
+ view.content.append(button("Name / rename project",()=>{closeMenus();invoke("rename-project");}),button("Save local",()=>{invoke("save");closeMenus();}),button("Export",()=>route("export",true,true)));
  const quick=make("div","experience-quick");quick.id="experience-quick";
  const fields=[["Size","range"],["Opacity","range"],["Ink","color"]].map(([label,type])=>{const l=make("label","experience-field",label),i=make("input");i.type=type;i.setAttribute("aria-label",label);l.append(i);quick.append(l);i.addEventListener("input",()=>{const src=$(i.dataset.source);if(!src)return;src.value=i.value;src.dispatchEvent(new Event("input",{bubbles:true}));});i.addEventListener("change",()=>{const src=$(i.dataset.source);if(src){src.value=i.value;src.dispatchEvent(new Event("change",{bubbles:true}));}});return {l,i};});
  tools.content.prepend(quick);
@@ -210,7 +210,7 @@ export function installExperience(doc=document){
  const gallery=$("project-stage"),galleryActions=gallery.querySelector(".project-stage-actions");
  const galleryCard=make("div","experience-current-project");galleryCard.hidden=true;
  const activeInfo=make("div","experience-current-info"),activeName=make("strong"),activeStatus=make("small");activeInfo.append(make("span","experience-current-kicker","CURRENT ARTWORK"),activeName,activeStatus);
- galleryCard.append(activeInfo,button("Continue editing",()=>route("layers",false)),button("Project settings",()=>inspector(true)));
+ galleryCard.append(activeInfo,button("Continue editing",()=>route("layers",false)),button("Rename project",()=>invoke("rename-project")),button("Project settings",()=>inspector(true)));
  galleryActions.before(galleryCard);
  const galleryImports=make("details","experience-gallery-imports"),importSummary=make("summary","","Import artwork or project"),importHost=make("div","experience-import-grid");galleryImports.append(importSummary,importHost);galleryImports.hidden=true;galleryActions.after(galleryImports);
  const importNodes=["import-svg","import-project","import-complete"].map(id=>$(id)?.closest("label")).filter(Boolean).map(node=>({node,marker:doc.createComment("gallery import origin")}));

@@ -14,6 +14,11 @@ try{
   assert.ok(canvas&&canvas.height>height*.5,width+" canvas height "+canvas?.height);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const open=async id=>page.locator("#"+id+" > summary").click();
+  await open("experience-view");await page.getByRole("button",{name:"Name / rename project"}).click();
+  await page.locator("#project-rename-input").fill("ICE named project");
+  await page.locator("#project-rename-form button[type=submit]").click();
+  await page.locator("#save-state").filter({hasText:"Unified project saved to this device"}).waitFor({state:"attached"});
+  assert.equal(await page.locator("#project-heading").textContent(),"ICE named project");
   await open("experience-tools");await page.locator('[data-command="draw-mode"]').click();
   assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");
   await open("experience-tools");const size=page.locator('#experience-quick input[aria-label="Size"]');await size.fill("20");assert.equal(await page.locator("#pen-width").inputValue(),"20");
@@ -45,7 +50,7 @@ try{
   assert.ok((await page.locator('#object-list .object-row[aria-pressed="true"]').textContent()).includes("copy"));
   await open("experience-mode");await page.locator('[data-destination="gallery"]').click();
   assert.ok(await page.locator("#experience-shortcuts").isVisible()===false);
-  assert.ok(await page.locator(".experience-current-project").isVisible());
+  assert.ok(await page.locator(".experience-current-project").isVisible());assert.ok(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count());
   await page.locator(".experience-gallery-imports summary").click();
   assert.ok(await page.locator(".experience-import-grid #import-svg").isVisible());
   await page.locator(".experience-current-project button").filter({hasText:"Continue editing"}).click();

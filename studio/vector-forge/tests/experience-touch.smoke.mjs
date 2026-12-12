@@ -20,8 +20,8 @@ try{
  };
  const touch=async(type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
  const tap=async offsets=>{await touch("touchStart",await pts(offsets));await touch("touchEnd",[]);};
- await tap([[-24,0],[24,0]]);assert.equal(await count(),initial,"two-finger undo");
- await tap([[-30,0],[0,0],[30,0]]);assert.equal(await count(),initial+1,"three-finger redo");
+ await tap([[-24,0],[24,0]]);assert.equal(await count(),initial,"two-finger undo");assert.match(await page.locator("#status").textContent(),/two-finger tap/);
+ await tap([[-30,0],[0,0],[30,0]]);assert.equal(await count(),initial+1,"three-finger redo");assert.match(await page.locator("#status").textContent(),/three-finger tap/);
  await touch("touchStart",await pts([[-35,0],[35,0]]));
  await touch("touchMove",await pts([[-50,-25],[50,25]]));
  await touch("touchEnd",[]);

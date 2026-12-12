@@ -249,7 +249,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(lastGroup!==group){const h=document.createElement("div");h.className="object-group";h.textContent=group;frag.append(h);lastGroup=group;}
    const b=document.createElement("button");b.type="button";b.className="object-row";b.setAttribute("aria-pressed",String(el.id===selected));b.dataset.objectId=el.id;
    const sw=document.createElement("span");sw.className="object-swatch";const fill=el.getAttribute("fill");if(/^#[0-9a-f]{3,8}$/i.test(fill||""))sw.style.background=fill;
-   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();if(mode==="move"){layerSet.clear();layerSet.add(el.id);}select(el.id);};if($("layer-count")){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:6px";const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};b.style.flex="1";row.append(check,b);frag.append(row);}else frag.append(b);
+   const t=document.createElement("span");t.textContent=(el.getAttribute("display")==="none"?"Hidden · ":"")+label(el);b.append(sw,t);b.onclick=()=>{closeReview();if(mode==="move"){layerSet.clear();layerSet.add(el.id);}select(el.id);};if($("layer-count")){const row=document.createElement("div");row.style.cssText="display:flex;align-items:center;gap:6px";const check=document.createElement("input");check.type="checkbox";check.checked=layerSet.has(el.id);check.setAttribute("aria-label","Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};b.style.flex="1";row.append(check,b);const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";const hidden=el.getAttribute("display")==="none";eye.textContent=hidden?"Show":"Hide";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.onclick=()=>{select(el.id);$("layer-visibility").click();};row.append(eye);frag.append(row);}else frag.append(b);
   }
   target.replaceChildren(frag);if($("layer-count"))$("layer-count").textContent=layerSet.size+" components selected for batch";
  }
@@ -718,7 +718,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("ai-mode").addEventListener("change",()=>{for(const b of document.querySelectorAll("[data-task]"))b.setAttribute("aria-pressed",String(b.dataset.task===$("ai-mode").value));$("ai-create-context").hidden=$("ai-mode").value!=="create";});
 
  $("regions").onchange=()=>select($("regions").value);
- $("name").onchange=()=>{commit({...state,name:$("name").value.trim().slice(0,100)||"Untitled study"});};
+ // Project identity is metadata; renaming is not an artwork-history transaction.
+ function renameCurrentProject(value){
+  const name=String(value).trim().slice(0,100)||"Untitled study",id=state.id;
+  state={...state,name};history=history.map(p=>p.id===id?{...p,name}:p);future=future.map(p=>p.id===id?{...p,name}:p);
+  $("name").value=name;$("project-heading").textContent=name;
+  // Reuse the unified, atomic named-project save, including anatomy and settings.
+  $("save").click();
+ }
+ $("name").onchange=()=>renameCurrentProject($("name").value);
+ let renameOwner=null;
+ $("rename-project").onclick=()=>{renameOwner=state.id;$("project-rename-input").value=state.name;$("project-rename-dialog").showModal();$("project-rename-input").focus();$("project-rename-input").select();};
+ $("project-rename-cancel").onclick=()=>$("project-rename-dialog").close();
+ $("project-rename-form").onsubmit=e=>{e.preventDefault();if(renameOwner!==state.id){$("project-rename-dialog").close();status("Project changed; reopen Rename.");return;}const name=$("project-rename-input").value.trim();if(!name){$("project-rename-input").focus();return;}renameCurrentProject(name);$("project-rename-dialog").close();};
  $("component-name").onchange=()=>edit(el=>el.setAttribute("data-vf-label",$("component-name").value.slice(0,100)),"Component renamed.");
  $("add-shape").onclick=()=>{const svg=parse(state.svg),[x,y,w,h]=parseViewBox(svg.getAttribute("viewBox")),id=uid(),cx=x+w*.5,cy=y+h*.5;svg.append(node("ellipse",{id,cx,cy,rx:w*.13,ry:h*.09,fill:"#12a7b9",stroke:"#15151c","stroke-width":Math.min(w,h)*.015,"data-vf-label":"New ellipse"}));commit({...state,svg:serial(svg)},id);status("Ellipse added.");};
  $("duplicate").onclick=()=>{try{const svg=parse(state.svg),el=lookup(svg,selected);if(!el)throw Error("Select a component.");const c=cloneRegion(el),id=uid();c.id=id;c.setAttribute("data-vf-label",label(el)+" copy");const brush=brushTarget(svg,el.id);if(brush){const mask=brush.mask.cloneNode(true),mid=uid();mask.id=mid;defs(svg).append(mask);c.setAttribute("mask","url(#"+mid+")");}c.setAttribute("transform",moveTransform(el.getAttribute("transform"),8,8));el.parentNode.insertBefore(c,el.nextSibling);const effects={...state.effects};if(effects[selected])effects[id]={...effects[selected]};commit({...state,svg:serial(svg),effects},id);status("Component duplicated.");}catch(e){status(e.message);}};
@@ -2029,7 +2041,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   if(experienceTouches.size)return;
   touchSession=null;
   const action=touchGestureAction({peak:s.peak,travel:s.travel,elapsed:performance.now()-s.started,cancelled:s.cancelled||experiencePens.size>0,quickHold:document.body.dataset.experienceQuickGesture==="hold"});
-  if(action==="undo"||action==="redo"){const btn=$(action);if(!btn.disabled)btn.click();}
+  if(action==="undo"||action==="redo"){const btn=$(action);if(!btn.disabled){btn.click();status(action==="undo"?"Undo · two-finger tap":"Redo · three-finger tap");}}
   else if(action==="quick")document.dispatchEvent(new Event("inklith-experience-quick"));
  }
  vp.addEventListener("pointerup",e=>finishExperienceTouch(e),{capture:true});

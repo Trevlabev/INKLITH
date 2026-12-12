@@ -124,3 +124,7 @@ Motion Transform usability refinement: actual component thumbnails and artwork p
 
 ## Motion Transform M04 choreography candidate — 2026-12-11
 Prior integration/refinement passed independent CI 48835147916. Add backward-readable dual-source plan v2 with explicit staggered source exits and destination reveals, fade/slide/directional wipe, committed clip/event timeline, independent duration control and ownership validation. Exact registered endpoint rendering retained. Direct evaluator checks passed; extended synthetic unit/browser qualification pending. No arbitrary motion-track merge, audio, release marker, private artwork or dependencies. See MOTION-TRANSFORM.md.
+
+
+## ICE-01/02/03 initial increment — 2026-12-11
+Exposed current project naming via title, canvas-first View menu and gallery; metadata rename preserves artwork history and stable ID, uses existing atomic named save. Existing two-/three-finger history recognizer retained (already present with Chromium CDP coverage); added explicit feedback and regression assertions. Direct visibility controls on component rows are the initial Layers refinement, not a complete hierarchy redesign. Added browser naming regression. Full independent CI and physical iPad acceptance pending; no release marker, paid calls or production change.

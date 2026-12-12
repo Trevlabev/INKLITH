@@ -34,14 +34,16 @@ try{
   await open("experience-brush-library");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
   await page.keyboard.press("Escape");await page.locator('[data-panel="brush"] #asset-pen-tip').waitFor({state:"attached"});
   await page.locator("#experience-direct-select-mode").click();
-  assert.equal(await rail.isVisible(),false);assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
+  assert.ok(await rail.isVisible());assert.equal(await rail.locator('input[aria-label="Quick size"]').isVisible(),false);assert.ok(await page.locator("#experience-rail-undo").isVisible());assert.equal(await page.locator("#experience-direct-select-mode").getAttribute("aria-pressed"),"true");
   await open("experience-brush-library");assert.equal(await page.locator("#brush-mode").getAttribute("aria-pressed"),"true");assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());await page.keyboard.press("Escape");await page.locator("#experience-direct-select-mode").click();
   await open("experience-shortcuts");
   await page.locator("#experience-shortcuts .experience-shortcut-config summary").click();
   await page.locator('[aria-label="Shortcut slot 1"]').selectOption("shape");
   await page.locator('#experience-shortcuts [data-slot="1"]').click();
   await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
-  await page.locator('#experience-layer-actions').waitFor({state:"visible"});
+  assert.equal(await page.locator("#experience-layer-actions").isVisible(),false,"compact stack hides advanced actions");
+  const selectedMore=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')}).locator(".object-more");await selectedMore.click();
+  await page.locator('#experience-layer-actions').waitFor({state:"visible"});assert.equal(await selectedMore.getAttribute("aria-expanded"),"true");
   assert.ok(await page.locator("#object-list .object-thumbnail svg").count(),"geometry thumbnails");
   await page.locator('[aria-label="Selected layer name"]').fill("Experience test shape");
   await page.locator("#experience-layer-actions button").filter({hasText:"Rename"}).click();
@@ -63,6 +65,7 @@ try{
   await opacitySlider.evaluate(el=>{el.value="49";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="36";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.36");
   await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await live.getAttribute("opacity"),"0.64","entire drag is one history transaction");
   await page.locator('#object-list .object-row[data-object-id="'+selectedLayerId+'"]').click();
+  await page.locator("#experience-layer-multi").click();assert.equal(await page.locator("#experience-layer-multi").getAttribute("aria-pressed"),"true");assert.ok(await page.locator("#object-list .object-entry input[type=checkbox]").first().isVisible());await page.locator("#experience-layer-multi").click();
   await page.locator("#layer-search").fill("no matching component ICE");assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-search").fill("");
   await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
   await page.locator('[data-layer-command="duplicate"]').click();

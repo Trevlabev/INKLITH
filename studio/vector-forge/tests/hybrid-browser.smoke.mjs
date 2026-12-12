@@ -38,6 +38,10 @@ try{
  await page.locator("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
  await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
  await layer.waitFor({state:"attached"});assert.equal(await layer.getAttribute("href"),painted);assert.equal(await mask.getAttribute("href"),maskEnd);assert.equal(await layer.getAttribute("transform"),flipped);
+ await page.locator('[data-tab="layers"]').click();await rasterRow.click();const lock=rasterRow.locator("..").locator(".object-lock");await lock.click();
+ await page.reload();await page.locator("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ assert.equal(await lock.getAttribute("aria-pressed"),"true","local lock persists after reload");
+ await rasterRow.click();assert.equal(await page.locator("#layer-raster-paint").isDisabled(),true);await lock.click();
  await page.locator('[data-workspace="production"]').click();await page.locator('[data-tab="export"]').click();
  const dl=page.waitForEvent("download");await page.locator("#export-transparent").click();const download=await dl;assert.match(download.suggestedFilename(),/transparent\.png$/);
  assert.deepEqual(errors,[]);console.log("Hybrid browser smoke: paint, non-destructive mask, undo/redo, reload and PNG export passed.");

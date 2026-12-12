@@ -352,3 +352,6 @@ body.task-workspace .workspace:has(.transform-bar:not([hidden])){grid-template-r
 
 /* ICE hybrid stack and raster-specific contextual controls. */
 .object-thumbnail img{display:block;width:100%;height:100%;object-fit:contain}.object-entry:has([data-layer-type=raster]) .object-reorder{opacity:.25}.layer-raster-inspector{display:grid;gap:8px;border:1px solid var(--edge);border-radius:10px;padding:10px;margin:8px 0;background:var(--raised)}.layer-raster-inspector h3{margin:0}.layer-raster-inspector input:not([type=checkbox]){width:100%}.layer-raster-inspector .grid2{align-items:end}
+
+/* ICE local editing locks. */
+.object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px 44px}.object-lock{min-width:44px;width:44px;height:44px;padding:2px}.object-lock[aria-pressed=true]{color:var(--accent-ink)}@media(max-width:420px){.object-entry{grid-template-columns:18px minmax(0,1fr) 44px 44px;gap:2px}.object-lock{grid-column:4;grid-row:2}.object-entry .object-row{grid-row:1 / span 2}.object-entry .object-visibility{grid-column:3;grid-row:1}.object-entry .object-reorder{grid-column:4;grid-row:1}}

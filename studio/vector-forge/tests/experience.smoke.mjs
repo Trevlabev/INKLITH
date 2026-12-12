@@ -48,6 +48,12 @@ try{
   assert.ok((await page.locator('#object-list .object-row[aria-pressed="true"]').textContent()).includes("Hidden"));
   await page.locator('[data-layer-command="layer-visibility"]').click();
   await page.locator("#layer-opacity-value").fill("64");await page.locator("#layer-opacity-apply").click();assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64");
+  const lockedRow=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')});
+  await lockedRow.locator(".object-lock").click();assert.equal(await lockedRow.locator(".object-lock").getAttribute("aria-pressed"),"true");
+  await page.locator("#layer-opacity-value").fill("20");await page.locator("#layer-opacity-apply").click();assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","locked opacity cannot change");
+  await page.evaluate(()=>document.getElementById("remove").click());assert.equal(await lockedRow.count(),1,"locked layer cannot be deleted");
+  await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await page.locator("#layer-opacity-value").inputValue(),"64","history cannot mutate locked content");
+  await lockedRow.locator(".object-lock").click();assert.equal(await lockedRow.locator(".object-lock").getAttribute("aria-pressed"),"false");
   await page.locator("#layer-search").fill("no matching component ICE");assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-search").fill("");
   await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
   await page.locator('[data-layer-command="duplicate"]').click();

@@ -414,3 +414,7 @@ body.experience[data-active-workspace=studio] .workspace:has(#selection-bar:not(
 @media screen and (max-width:600px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:4px;max-height:40%;}body.experience #selection-bar button,body.experience #transform-bar button{padding:5px 8px;font-size:11px}}
 @media screen and (max-height:520px){body.experience[data-active-workspace=studio] .workspace>#selection-bar:not([hidden]),body.experience[data-active-workspace=studio] .workspace>#transform-bar:not([hidden]){left:4px;right:4px;bottom:58px;max-height:45%}}
 @media print{#selection-bar{display:none!important}}
+
+/* I2 overlay priority: open QuickMenu must sit above contextual canvas tools,
+   but below the permanent top-level navigation and its popovers. */
+@media screen{body.experience .experience-shortcut-host:has(details[open]){z-index:25}}

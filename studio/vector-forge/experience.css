@@ -361,3 +361,6 @@ body.experience .experience-rail-history{flex-direction:row}
 body.experience .experience-rail-field label{font-size:10px}
 body.experience .experience-rail-history{gap:0}
 }
+
+/* The phone shortcut popover must clear both rows of the illustration dock. */
+@media screen and (max-width:600px){body.experience:has(.experience-illustrate-bar) .experience-shortcut-host .experience-pop{inset:auto 8px calc(env(safe-area-inset-bottom) + 112px) 8px!important;max-height:min(62dvh,calc(100dvh - 178px));}}

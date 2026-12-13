@@ -5,3 +5,5 @@ First incremental implementation of integrated Procreate-like editing. Independe
 
 ## Persistent vector drawing layers
 Opt-in native SVG containers preserve editable component geometry. Create and name a drawing layer, select its target, draw contours or textured brushes into it, hide/show and lock/unlock. The existing component list remains available. Unmarked artwork is not regrouped. Grouped PSD mode uses existing native group representation; independent export qualification and physical acceptance remain required. Requalification includes correcting the earlier repeat-tap browser test. No version bump for an unreleased candidate.
+
+Requalification correction: New Project can already expose Layers; the desktop smoke scenario now ensures visible Layers before creating drawing containers, instead of blindly toggling it closed. Original functional assertions retained.

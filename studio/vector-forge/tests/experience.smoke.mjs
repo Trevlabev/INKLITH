@@ -119,18 +119,27 @@ try{
   assert.equal(await page.locator("#object-list .object-row").count(),0);
   assert.equal(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count(),1);
   if(width===1366){
-   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-new").click();
+   // New Project may already reveal the inspector. Open it idempotently rather than toggle blindly.
+   const ensureDrawingLayers=async()=>{
+    const control=page.locator("#experience-layers");
+    const panel=page.locator("#drawing-layer-new");
+    if(!await panel.isVisible()){if(await control.getAttribute("aria-expanded")!=="true")await control.click();else await page.locator('#layer-view-switch [data-layer-view="layers"]').click();}
+    await panel.waitFor({state:"visible"});
+    assert.equal(await control.getAttribute("aria-expanded"),"true");
+   };
+   await ensureDrawingLayers();await page.locator("#drawing-layer-new").click();
    const group=await page.locator("#drawing-layer-target").inputValue();assert.match(group,/^vf-drawing-layer-/);
    await page.locator("#drawing-layer-name").fill("Linework");await page.locator("#drawing-layer-name").press("Tab");
    await page.locator("#experience-direct-draw-mode").click();
    const stroke=async()=>{const b=await page.locator("#stage svg").boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.45,b.y+b.height*.45,{steps:8});await page.mouse.up();};
    await stroke();await stroke();const g=page.locator('#stage svg > g[id="'+group+'"]');assert.equal(await g.locator(":scope > path").count(),2);
-   await page.locator("#experience-layers").click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
+   await ensureDrawingLayers();assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
    await page.locator("#drawing-layer-new").click();const second=await page.locator("#drawing-layer-target").inputValue();assert.notEqual(second,group);
    await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await page.locator('#stage svg > g[id="'+second+'"] > path').count(),1);assert.equal(await g.locator(":scope > path").count(),2);
-   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-target").selectOption(group);await page.locator("#drawing-layer-lock").click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
-   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-lock").click();await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),"none");await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),null);
-   await page.locator("#experience-layers").click();
+   await ensureDrawingLayers();await page.locator("#drawing-layer-target").selectOption(group);await page.locator("#drawing-layer-lock").click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
+   await ensureDrawingLayers();await page.locator("#drawing-layer-lock").click();await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),"none");await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),null);
+   await page.locator('#experience-layers[aria-expanded="true"]').click();
+   assert.equal(await page.locator("#drawing-layer-new").isVisible(),false);
   }
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
   await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");

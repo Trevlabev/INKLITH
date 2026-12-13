@@ -752,7 +752,7 @@ export function installExperience(doc=document){
  for(const id of ["zoom","pen-width","pen-color","brush-size","brush-opacity","brush-color"])for(const event of ["input","change"])$(id)?.addEventListener(event,sync);
  for(const m of menus)m.addEventListener("toggle",sync);
  // A compact overlay must not conceal the source controls on viewport change.
- for(const query of ["(max-width:600px)","(max-width:900px)"])matchMedia(query).addEventListener?.("change",()=>{if(body.classList.contains("experience")){closeMenus();if(currentDestination(body.dataset.activeWorkspace)==="illustrate"||body.dataset.activePanel==="project")inspector(false);sync();}}});
+ for(const query of ["(max-width:600px)","(max-width:900px)"])matchMedia(query).addEventListener?.("change",()=>{if(body.classList.contains("experience")){closeMenus();if(currentDestination(body.dataset.activeWorkspace)==="illustrate"||body.dataset.activePanel==="project")inspector(false);sync();}});
  // New installations use the accepted canvas-first experience; explicit classic preference survives.
  let enabled=true;try{enabled=localStorage.getItem(pref)!=="0";}catch{}
  const query=new URLSearchParams(location.search).get("experience");if(query==="1"||query==="0")enabled=query==="1";

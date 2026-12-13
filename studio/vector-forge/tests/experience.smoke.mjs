@@ -52,9 +52,9 @@ try{
   assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","opening Layers preserves selection mode");
   await page.locator("#experience-layer-pin").click();
   await page.locator("#experience-direct-draw-mode").click();assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true");assert.ok(await page.locator("#studio-inspector").isVisible(),"pinned layers stay open while drawing");
-  const layerRows=page.locator("#object-list .object-row[data-layer-type=vector]");await layerRows.first().click();assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true","selecting a vector row preserves drawing");
+  const layerRows=page.locator('#object-list .object-row[data-layer-type=vector][aria-pressed="false"]');await layerRows.first().click();assert.equal(await page.locator("#draw-mode").getAttribute("aria-pressed"),"true","selecting a vector row preserves drawing");
   await page.locator("#experience-direct-select-mode").click();assert.ok(await page.locator("#studio-inspector").isVisible());await page.locator("#experience-layer-pin").click();
-  const selectedMore=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')}).locator(".object-more");await selectedMore.click();
+  const selectedMore=page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')}).locator(".object-more");if(await selectedMore.getAttribute("aria-expanded")!=="true")await selectedMore.click();
   await page.locator('#experience-layer-actions').waitFor({state:"visible"});assert.equal(await selectedMore.getAttribute("aria-expanded"),"true");
   assert.ok(await page.locator("#object-list .object-thumbnail svg").count(),"geometry thumbnails");
   await page.locator('[aria-label="Selected layer name"]').fill("Experience test shape");
@@ -76,7 +76,7 @@ try{
   await opacitySlider.dispatchEvent("pointercancel");assert.equal(await live.getAttribute("opacity"),"0.64");
   await opacitySlider.evaluate(el=>{el.value="49";el.dispatchEvent(new Event("input",{bubbles:true}));el.value="36";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});assert.equal(await live.getAttribute("opacity"),"0.36");
   await page.evaluate(()=>document.getElementById("undo").click());assert.equal(await live.getAttribute("opacity"),"0.64","entire drag is one history transaction");
-  await page.locator('#object-list .object-row[data-object-id="'+selectedLayerId+'"]').click();
+  await page.locator('#object-list .object-row[data-object-id="'+selectedLayerId+'"]').click();if(await page.locator("#experience-layer-actions").isVisible()===false)await page.locator('#object-list .object-entry').filter({has:page.locator('.object-row[aria-pressed="true"]')}).locator(".object-more").click();
   await page.locator("#experience-layer-multi").click();assert.equal(await page.locator("#experience-layer-multi").getAttribute("aria-pressed"),"true");assert.ok(await page.locator("#object-list .object-entry input[type=checkbox]").first().isVisible());await page.locator("#experience-layer-multi").click();
   await page.locator("#layer-search").fill("no matching component ICE");assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-search").fill("");
   await page.locator("#layer-collapse-all").click();assert.equal(await page.locator("#object-list .object-row:visible").count(),0);await page.locator("#layer-expand-all").click();assert.ok(await page.locator("#object-list .object-row:visible").count());
@@ -118,6 +118,20 @@ try{
   assert.equal(await page.locator("#project-heading").textContent(),"ICE new artwork");
   assert.equal(await page.locator("#object-list .object-row").count(),0);
   assert.equal(await page.locator("#library .project-card strong").filter({hasText:"ICE named project"}).count(),1);
+  if(width===1366){
+   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-new").click();
+   const group=await page.locator("#drawing-layer-target").inputValue();assert.match(group,/^vf-drawing-layer-/);
+   await page.locator("#drawing-layer-name").fill("Linework");await page.locator("#drawing-layer-name").press("Tab");
+   await page.locator("#experience-direct-draw-mode").click();
+   const stroke=async()=>{const b=await page.locator("#stage svg").boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.45,b.y+b.height*.45,{steps:8});await page.mouse.up();};
+   await stroke();await stroke();const g=page.locator('#stage svg > g[id="'+group+'"]');assert.equal(await g.locator(":scope > path").count(),2);
+   await page.locator("#experience-layers").click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),group);
+   await page.locator("#drawing-layer-new").click();const second=await page.locator("#drawing-layer-target").inputValue();assert.notEqual(second,group);
+   await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await page.locator('#stage svg > g[id="'+second+'"] > path').count(),1);assert.equal(await g.locator(":scope > path").count(),2);
+   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-target").selectOption(group);await page.locator("#drawing-layer-lock").click();await page.locator("#experience-direct-draw-mode").click();await stroke();assert.equal(await g.locator(":scope > path").count(),2);assert.match(await page.locator("#status").textContent(),/Drawing layer locked/);
+   await page.locator("#experience-layers").click();await page.locator("#drawing-layer-lock").click();await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),"none");await page.locator("#drawing-layer-visibility").click();assert.equal(await g.getAttribute("display"),null);
+   await page.locator("#experience-layers").click();
+  }
   await open("experience-edit");await page.locator('[data-panel-target="color"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"color");
   await open("experience-mode");await page.locator('[data-destination="illustrate"]').click();assert.equal(await page.locator("body").getAttribute("data-active-panel"),"layers");
   await open("experience-edit");await page.locator('[data-panel-target="export"]').click();assert.ok(await page.locator('section[data-panel="export"]').isVisible());

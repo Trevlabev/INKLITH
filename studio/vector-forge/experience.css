@@ -445,3 +445,8 @@ body.experience .experience-color-disc .experience-sv{position:absolute;inset:27
 body.experience #experience-layers[aria-expanded=true],body.experience #experience-layer-pin[aria-pressed=true]{background:var(--raised);border-color:var(--edge);box-shadow:inset 0 -2px var(--experience-accent)}
 body.experience .experience-layer-options{flex-wrap:wrap}
 body.experience #experience-layer-pin{min-height:44px}
+
+body:not(.experience) #drawing-layer-controls{display:none!important}
+body.experience #drawing-layer-controls{display:grid;gap:5px;padding:8px;border:1px solid var(--edge);border-radius:8px;margin:6px 0}
+body.experience #drawing-layer-controls button,body.experience #drawing-layer-controls select{min-height:44px}
+body.experience #drawing-layer-controls small{color:var(--muted);overflow-wrap:anywhere}

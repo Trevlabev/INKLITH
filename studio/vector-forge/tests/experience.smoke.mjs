@@ -128,7 +128,7 @@ try{
     assert.equal(await control.getAttribute("aria-expanded"),"true");
    };
    await ensureDrawingLayers();await page.locator("#drawing-layer-new").click();
-   const group=await page.locator("#drawing-layer-target").inputValue();assert.match(group,/^vf-drawing-layer-/);
+   const group=await page.locator("#drawing-layer-target").inputValue();assert.match(group,/^vf-drawing-layer-/,`Drawing-layer activation failed: ${await page.locator("#status").textContent()}`);assert.equal(await page.locator('#stage svg > g[id="'+group+'"]').count(),1,"New drawing group is present in mounted artwork");
    await page.locator("#drawing-layer-name").fill("Linework");await page.locator("#drawing-layer-name").press("Tab");
    await page.locator("#experience-direct-draw-mode").click();
    const stroke=async()=>{const b=await page.locator("#stage svg").boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width*.25,b.y+b.height*.35);await page.mouse.down();await page.mouse.move(b.x+b.width*.45,b.y+b.height*.45,{steps:8});await page.mouse.up();};

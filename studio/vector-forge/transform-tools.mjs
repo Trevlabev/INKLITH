@@ -256,3 +256,6 @@ export function layerEditingMode(mode,target){
  }
  return mode;
 }
+
+// Reserved IDs produced by drawingLayerId: timestamp, counter, random suffix.
+export function isDrawingLayerId(id){return typeof id==="string"&&/^vf-drawing-layer-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+$/.test(id);}

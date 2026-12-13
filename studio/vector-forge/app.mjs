@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {isDrawingLayerId,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -54,7 +54,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  let count=0,mode="select",selected=null,history=[],future=[],state,refURL=null,draw=null,dbPromise=null,lastExport=null,drag=null,brushActive=null,brushFrame=0,brushSampleGeneration=0;
  const uid=()=>`vf-${Date.now().toString(36)}-${(++count).toString(36)}-${Math.random().toString(36).slice(2,7)}`;
  const drawingLayerId=()=>uid().replace(/^vf-/,"vf-drawing-layer-");
- const isDrawingLayer=(el,svg)=>!!el&&el.localName==="g"&&el.parentElement===svg&&/^vf-drawing-layer-[\\w-]+$/.test(el.id);
+ const isDrawingLayer=(el,svg)=>!!el&&el.localName==="g"&&el.parentElement===svg&&isDrawingLayerId(el.id);
  const drawingLayers=svg=>[...svg.children].filter(el=>isDrawingLayer(el,svg));
  const status=(s)=>{$("status").textContent=s;};
  const node=(tag,a={})=>{const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(a))el.setAttribute(k,String(v));return el;};
@@ -338,12 +338,12 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("drawing-layer-state").textContent=layerRasterFocus?"Raster target active":g?label(g)+" · "+regions(g).length+" editable components":"Ungrouped drawing";
  }
  function focusDrawingLayer(id){
-  const svg=parse(state.svg);if(id&&!isDrawingLayer(lookup(svg,id),svg))return;
+  const svg=parse(state.svg);if(id&&!isDrawingLayer(lookup(svg,id),svg))throw Error("Drawing layer target not found: "+id);
   cancelRasterStroke();cancelBrush();if(draw){draw.path.remove();draw=null;}transformDrag=null;layerRasterFocus=false;rasterTransformActive=false;layerSet.clear();setDrawingFocus(id);select(null);
   if(["raster-paint","raster-erase"].includes(mode))setMode(layerEditingMode(mode,"vector"));
   else if(mode==="move")setMode("select");else render();
  }
- $("drawing-layer-target").onchange=()=>focusDrawingLayer($("drawing-layer-target").value);
+ $("drawing-layer-target").onchange=()=>{try{focusDrawingLayer($("drawing-layer-target").value);}catch(e){render();status(e.message);}};
  $("drawing-layer-new").onclick=()=>{try{const svg=parse(state.svg),id=drawingLayerId(),g=node("g",{id,"data-vf-label":"Vector layer "+(drawingLayers(svg).length+1)});svg.append(g);commit({...state,svg:serial(parse(serial(svg)))},null);focusDrawingLayer(id);status("Vector drawing layer created.");}catch(e){status(e.message);}};
  function editDrawingLayer(fn,message){try{const svg=parse(state.svg),g=lookup(svg,drawingFocus);if(!isDrawingLayer(g,svg)||layerRasterFocus)throw Error("Select a vector drawing layer.");fn(g);commit({...state,svg:serial(parse(serial(svg)))},selected);status(message);}catch(e){render();status(e.message);}}
  $("drawing-layer-name").onchange=()=>editDrawingLayer(g=>g.setAttribute("data-vf-label",$("drawing-layer-name").value.trim().slice(0,100)||"Vector layer"),"Vector layer renamed.");

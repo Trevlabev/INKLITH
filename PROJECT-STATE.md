@@ -214,3 +214,7 @@ Prior 0.43.1 canonical quality (49042379862) and production destination (4904272
 
 ## Lite 0.43.2 browser correction — 2026-12-12
 Run 49044407634 failed at experience.smoke.mjs:122 because New Project already had Layers exposed and a blind toggle hid the new drawing layer control. Earlier interaction assertions reached that point; remaining new drawing-layer tests had not run. Changed the test to idempotently ensure Layers is visible and verify aria-expanded, keeping drawing accumulation, target switching, lock and visibility assertions. No production behavior removed or test bypass. Requalify main using the existing authorized release marker. User's repeated main-only/live-release direction added to AGENTS.md. Last successful production 0.43.1.
+
+
+## Lite 0.43.2 actual drawing-layer ID defect — 2026-12-12
+Run 49045066910 failed at experience.smoke.mjs:131: target value empty after creating group. Inspection confirmed the committed predicate used two literal backslashes before w in the regex character class and rejected generated IDs. Extracted strict generated-ID matcher into transform-tools.mjs, added deterministic positive/negative regression and browser assertion with actual status and mounted group presence. Invalid focus now reports an error instead of silently returning. No functional assertion removed. Requalify on main with production release marker; last verified live 0.43.1.

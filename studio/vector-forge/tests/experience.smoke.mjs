@@ -6,6 +6,8 @@ try{
   const context=await browser.newContext({viewport:{width,height},hasTouch:width<=900});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.route("**/api/**",r=>r.fulfill({status:200,contentType:"application/json",body:'{}'}));
+  // Capture only the local SVG preview Blob in the test harness; no CSP changes or network fetch.
+  if(width===1366)await page.addInitScript(()=>{const create=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL),blobs=new Map();window.__testPreviewBlobs=blobs;URL.createObjectURL=blob=>{const url=create(blob);if(blob.type==="image/svg+xml")blobs.set(url,blob);return url;};URL.revokeObjectURL=url=>{blobs.delete(url);return revoke(url);};});
   await page.goto("http://127.0.0.1:8765/index.html");
   await page.locator("body.experience").waitFor();await page.locator("#stage svg").waitFor();
   assert.equal(await page.locator(".workspaces").isVisible(),false);
@@ -224,7 +226,7 @@ try{
     await page.locator("#secondary-layer-mode").click();await secondRow.click();assert.equal(await page.locator("#drawing-layer-target").inputValue(),second);assert.equal(await secondRow.locator("..").getAttribute("data-secondary"),"false","promoting marked layer removes secondary mark");
     await row.click();
     // Composite preview uses the full source group rather than a representative path.
-    const thumbnail=section.locator("img.whole-layer-preview");await thumbnail.evaluate(img=>img.decode());const thumbText=await thumbnail.evaluate(async img=>await (await fetch(img.src)).text());
+    const thumbnail=section.locator("img.whole-layer-preview");await thumbnail.evaluate(img=>img.decode());const thumbText=await thumbnail.evaluate(img=>window.__testPreviewBlobs.get(img.src).text());
     assert.equal((thumbText.match(/<path\b/g)||[]).length,2,"whole layer preview contains both paths");
     await secondRow.click({modifiers:["Shift"]});
     const transformsBefore=await Promise.all([g.getAttribute("transform"),other.getAttribute("transform")]);

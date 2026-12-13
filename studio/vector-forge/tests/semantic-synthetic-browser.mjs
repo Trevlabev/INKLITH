@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const locked=JSON.parse(readFileSync(new URL("../build/semantic-synthetic-v1-baseline.json",import.meta.url),"utf8"));
 import {manifest,fixtureSHA256,engineSHA256,syntheticSVG,evaluateCase,aggregate} from "../build/semantic-synthetic-benchmark.mjs";
 export async function verifySemanticSyntheticBenchmark(page){
  const families=new Set();const report={version:manifest.version,fixtureSHA256,engineSHA256,settings:manifest.settings,environment:{node:process.version,platform:process.platform,arch:process.arch,chromium:page.context().browser().version()},scope:manifest.scope,groups:{}};
@@ -36,5 +38,8 @@ export async function verifySemanticSyntheticBenchmark(page){
  }
  for(const [split,methods] of Object.entries(splitRows)){report.groups[split]={};for(const [method,rows] of Object.entries(methods))report.groups[split][method]={...aggregate(rows),families:rows};}
  assert.ok(report.groups.development["complete-link"].cases>0&&report.groups.evaluation["complete-link"].cases>0);
+ assert.equal(report.fixtureSHA256,locked.fixtureSHA256,"locked fixture digest");
+ const stable=({families,...totals})=>({...totals,families:families.map(({timingMs,...row})=>row)});
+ for(const split of ["development","evaluation"])for(const method of locked.settings.methods)assert.deepEqual(stable(report.groups[split][method]),stable(locked.groups[split][method]),"incumbent baseline changed: "+split+"/"+method);
  console.log("CI-02A synthetic baseline "+JSON.stringify(report));
 }

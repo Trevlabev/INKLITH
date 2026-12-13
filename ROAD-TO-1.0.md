@@ -48,3 +48,6 @@ SOI-03/04 full quality workflow 48632573866 completed successfully; production m
 
 ## M0/M1 — project save atomicity qualification candidate (2026-12-12)
 Prioritize document integrity before expanding semantic or motion features. Explicitly abort the existing document/index transaction on synchronous write errors; six deterministic targeted fault cases and real browser IndexedDB fault injection (separate synthetic database) added. Targeted extracted-function Node tests passed; full module and browser qualification pending. No format or storage migration, no change to existing milestone dependencies. See PROJECT-STATE.md for release evidence and limitations.
+
+### Project save atomicity qualification result
+Canonical qualification 49058267212 at f190940737f23e935e4c59b07ce8e6769cc9e6cf passed: 551/551 Lite Node tests, 6/6 flagship tests, real Chromium IndexedDB fault injection (both synchronous legacy-write failures preserve all records; subsequent retry succeeds), packaged Worker build, browser workflows, independent PSD decode and retained render audits. Optional WebKit skipped; authenticated runtime, physical devices and actual Procreate acceptance unverified. Release candidate 0.50.1; production verification pending. Other reliability and human acceptance gaps remain open.

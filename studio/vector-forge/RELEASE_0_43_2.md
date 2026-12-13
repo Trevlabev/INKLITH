@@ -1,0 +1,3 @@
+# INKLITH Lite 0.43.2 — Unified editing controls
+
+First incremental implementation of integrated Procreate-like editing. Independent canvas tools and panels, target-aware paint/erase transitions, Layers alongside creation controls on desktop/tablet, optional pinned existing Layers inspector, repeat-tap actions. Phone retains two-row controls and split sheet. Existing document format and Classic behavior retained. Persistent vector drawing containers, spatial paint masks and layer isolation/swipes remain future work. Release requires existing quality gate and production mirror. Physical acceptance outstanding. Rollback: reviewed forward revert and authorized versioned release.

@@ -6,7 +6,7 @@ import {RASTER_EDGE,MAX_RASTER_LAYERS,pngDimensions,rasterSize,createRasterStrok
 import {ASSET_FIELDS,DEFAULT_SETTINGS,MAX_DOCUMENT_BYTES,makeDocument,readDocument,normalizeSettings,readLocalDocument,writeLocalDocument,mergeSettingChanges} from "./document-model.mjs";
 import {identityWarp,WARP_EDGES,moveWarpPoint,relaxWarp,reorderTattoo} from "./surface-warp.mjs";
 import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-routes.mjs";
-import {IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
+import {layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
 import {parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
@@ -312,10 +312,13 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const paintProtected=new Set();
  function syncPaintProtection(){if(paintProtectionProject!==state.id){paintProtected.clear();paintProtectionProject=state.id;}}
  function isPaintProtected(id){syncPaintProtection();return paintProtected.has(id);}
+ function canvasFirstStudio(){return document.body.classList.contains("experience")&&document.body.dataset.activeWorkspace==="studio";}
  function focusRasterLayer(id){
   const svg=parse(state.svg);if(!rasterLayers(svg).some(el=>el.id===id))return;
+  const next=layerEditingMode(mode,"raster"),experience=canvasFirstStudio();
   rasterProject=state.id;rasterSelected=id;layerSet.clear();select(null);layerRasterFocus=true;
-  if(!["raster-paint","raster-erase","select"].includes(mode)||rasterTransformActive)setMode("select");
+  if(experience){rasterTransformActive=next==="move";setMode(next);}
+  else if(!["raster-paint","raster-erase","select"].includes(mode)||rasterTransformActive)setMode("select");
   renderRasterLayers();refreshControls();
  }
  // Transient opacity previews belong to the mounted stage only, not the project or history.
@@ -455,7 +458,10 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const hidden=el.getAttribute("display")==="none",locked=isLayerLocked(el.id),b=document.createElement("button");b.type="button";b.className="object-row";b.dataset.layerType=raster?"raster":"vector";b.setAttribute("aria-pressed",String(raster?layerRasterFocus&&el.id===rasterSelected:el.id===selected));b.dataset.objectId=el.id;
    let sw;if(raster){sw=document.createElement("span");sw.className="object-swatch object-thumbnail";const im=document.createElement("img");im.alt="";im.src=el.getAttribute("href");sw.append(im);}else sw=layerThumbnail(el,previewCount++<96?mounted.get(el.id):null);
    const t=document.createElement("span");t.textContent=(hidden?"Hidden · ":"")+label(el)+(raster?" · Raster"+(isPaintProtected(el.id)?" · Paint protected":""):"")+(locked?" · Locked":"");b.append(sw,t);
-   b.onclick=()=>{closeReview();if(raster){focusRasterLayer(el.id);return;}layerRasterFocus=false;if(["raster-paint","raster-erase"].includes(mode)||rasterTransformActive)setMode("select");if(mode==="move"||mode==="select"&&document.body.classList.contains("experience")){layerSet.clear();layerSet.add(el.id);}select(el.id);};
+   b.onclick=()=>{closeReview();if(raster){focusRasterLayer(el.id);return;}const experience=canvasFirstStudio(),next=layerEditingMode(mode,"vector"),wasRasterTransform=rasterTransformActive;layerRasterFocus=false;
+    if(experience){rasterTransformActive=false;if(next==="move"||next==="select"){layerSet.clear();layerSet.add(el.id);}else{layerSet.clear();}select(el.id);if(next!==mode||wasRasterTransform)setMode(next);}
+    else{if(["raster-paint","raster-erase"].includes(mode)||wasRasterTransform)setMode("select");if(mode==="move"||mode==="select"&&document.body.classList.contains("experience")){layerSet.clear();layerSet.add(el.id);}select(el.id);}
+   };
    const row=document.createElement("div");row.className="object-entry";row.dataset.search=(group.name+" "+label(el)+" "+el.localName).toLowerCase();
    const check=document.createElement("input");check.type="checkbox";check.checked=!raster&&layerSet.has(el.id);check.disabled=raster;check.setAttribute("aria-label",raster?"Raster layers are not eligible for vector batch operations":"Include "+label(el)+" in batch");check.onchange=()=>{if(check.checked)layerSet.add(el.id);else layerSet.delete(el.id);$("layer-count").textContent=layerSet.size+" components selected for batch";drawTransforms();};
    const eye=document.createElement("button");eye.type="button";eye.className="object-visibility";eye.setAttribute("aria-label",(hidden?"Show ":"Hide ")+label(el));eye.title=(hidden?"Show":"Hide")+" component";
@@ -966,6 +972,14 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const b of document.querySelectorAll(".workspaces button[data-workspace]"))b.onclick=()=>{const w=b.dataset.workspace;const tab=document.querySelector('[data-tab="'+activeTabs[w]+'"]');if(tab){const same=activeWorkspace===w;tab.click();if(same&&mobileMedia.matches&&document.body.classList.contains("mobile-controls-closed")){document.body.classList.remove("mobile-controls-closed");mobileChrome(activeWorkspace,activeTabs[activeWorkspace]);resizeCanvas();}}};
  for(const b of document.querySelectorAll("[data-jump]"))b.onclick=()=>document.querySelector('[data-tab="'+b.dataset.jump+'"]')?.click();
  for(const b of document.querySelectorAll("[data-action]"))b.onclick=()=>$(b.dataset.action)?.click();
+ // Canvas-first tool activation is independent of inspector routing; legacy commands remain intact.
+ document.addEventListener("inklith-canvas-paint-tool",e=>{
+  if(!canvasFirstStudio()||!["draw","brush","erase","raster-paint","raster-erase"].includes(e.detail))return;
+  const requested=e.detail,explicitRaster=requested.startsWith("raster-");
+  if(explicitRaster&&rasterSelected&&!layerRasterFocus){focusRasterLayer(rasterSelected);}
+  const next=explicitRaster?requested:layerEditingMode(requested,layerRasterFocus?"raster":"vector");
+  setMode(next);
+ });
  $("brush-mode").onclick=()=>{setPanel("brush");setMode("brush");};
  $("erase-mode").onclick=()=>{setPanel("brush");setMode("erase");};
  $("brush-start").onclick=()=>setMode("brush");$("brush-erase").onclick=()=>setMode("erase");

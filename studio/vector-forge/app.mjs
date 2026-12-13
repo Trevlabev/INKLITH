@@ -902,7 +902,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    const owners=new Map(logicalRegistry(svg).groups.flatMap(g=>g.members.map(id=>[id,g.id])));
    const measured=measureSemanticSources(svg,regions(svg),owners,state.effects);
    const result=analyzeSemanticNeighborhood(measured.records,selected),names=new Map(regions(svg).map(el=>[el.id,label(el)]));
-   let fillEvidence;try{fillEvidence=new Map(measureSemanticFillEvidence(svg,regions(svg),result).map(x=>[x.id,x]));}catch{fillEvidence=new Map();}
+   let fillEvidence;try{fillEvidence=new Map(measureSemanticFillEvidence(svg,regions(svg),result,shapePath).map(x=>[x.id,x]));}catch{fillEvidence=new Map();}
    spatialSnapshot={svg:state.svg,effects:state.effects,id:selected,project:state.id};
    $("logical-spatial-status").textContent="Envelope evidence for "+(names.get(selected)||selected)+" · "+result.sourceCount+" measured, "+measured.excluded.length+" excluded · "+result.neighbors.length+" of "+result.relationshipCount+" neighbors. Not a grouping decision.";
    for(const item of result.neighbors){

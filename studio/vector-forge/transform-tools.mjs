@@ -200,8 +200,9 @@ export function sampleSemanticFillPair(a,b){
  return {method:"sampled-source-fill",grid:n,anchor:direction(A,a.contains,b.contains,B),neighbor:direction(B,b.contains,a.contains,A)};
 }
 // Reuse the existing measured source list and affine convention; never measure excluded sources.
-export function measureSemanticFillEvidence(svg,elements,neighborhood){
- if(!svg?.isConnected||!Array.isArray(elements)||elements.length>4096||!Array.isArray(neighborhood?.neighbors)||neighborhood.neighbors.length>SEMANTIC_FILL_NEIGHBORS)throw Error("Source-fill evidence budget exceeded.");
+export function measureSemanticFillEvidence(svg,elements,neighborhood,shapePath){
+ if(!svg?.isConnected||typeof shapePath!=="function"||!Array.isArray(elements)||elements.length>4096||!Array.isArray(neighborhood?.neighbors)||neighborhood.neighbors.length>SEMANTIC_FILL_NEIGHBORS)throw Error("Source-fill evidence budget or adapter unavailable.");
+ const canvas=document.createElement("canvas");canvas.width=canvas.height=1;const context=canvas.getContext("2d");if(!context)throw Error("Source-fill canvas unavailable.");
  const root=svg.getScreenCTM(),arr=m=>[m.a,m.b,m.c,m.d,m.e,m.f];
  if(!root)throw Error("Source coordinate system unavailable.");
  const base=inverse(arr(root)),byId=new Map(elements.map(el=>[el.id,el])),cache=new Map();
@@ -210,21 +211,24 @@ export function measureSemanticFillEvidence(svg,elements,neighborhood){
   let out={reason:"unsupported-source-fill"};
   try{
    const el=byId.get(record.id);
-   if(!el||!svg.contains(el)||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||typeof el.isPointInFill!=="function")throw Error("unsupported-geometry");
+   if(!el||!svg.contains(el)||!["path","rect","circle","ellipse","polygon"].includes(el.localName))throw Error("unsupported-geometry");
    if(!record.bounds.width||!record.bounds.height)throw Error("degenerate-envelope");
    if((el.getAttribute("d")||"").length>SEMANTIC_FILL_COMPLEXITY||(el.getAttribute("points")||"").length>SEMANTIC_FILL_COMPLEXITY)throw Error("complexity-budget");
-   let fill=null,fillOpacity=null;
+   let fill=null,fillOpacity=null,fillRule=null;
    for(let p=el;p;p=p.parentElement){
     if(p.hasAttribute("mask")||p.hasAttribute("clip-path")||p.hasAttribute("filter")||p.hasAttribute("data-vf-owner")||p.getAttribute("display")==="none"||["hidden","collapse"].includes(p.getAttribute("visibility"))||Number(p.getAttribute("opacity")??1)<=0)throw Error("excluded-source");
     if(fill===null&&p.hasAttribute("fill"))fill=p.getAttribute("fill").trim();
     if(fillOpacity===null&&p.hasAttribute("fill-opacity"))fillOpacity=Number(p.getAttribute("fill-opacity"));
+    if(fillRule===null&&p.hasAttribute("fill-rule"))fillRule=p.getAttribute("fill-rule").trim();
     if(p===svg)break;
    }
    if(!rgb(fill??"#000000")||fillOpacity!==null&&(!Number.isFinite(fillOpacity)||fillOpacity<=0))throw Error("non-solid-or-invisible-fill");
    const screen=el.getScreenCTM();if(!screen)throw Error("unmeasurable-transform");
    const local=inverse(multiply(base,arr(screen)));
    if(!local.every(Number.isFinite))throw Error("unmeasurable-transform");
-   out={bounds:record.bounds,contains:p=>{const q=apply(local,p);return el.isPointInFill(new DOMPoint(q.x,q.y));}};
+   if(fillRule!==null&&!["nonzero","evenodd"].includes(fillRule))throw Error("unsupported-fill-rule");
+   let path;try{path=new Path2D(shapePath(el));}catch{throw Error("unsupported-source-path");}
+   out={bounds:record.bounds,contains:p=>{const q=apply(local,p);return context.isPointInPath(path,q.x,q.y,fillRule??"nonzero");}};
   }catch(e){out={reason:e.message||"unsupported-source-fill"};}
   cache.set(record.id,out);return out;
  }
@@ -232,7 +236,7 @@ export function measureSemanticFillEvidence(svg,elements,neighborhood){
  return neighborhood.neighbors.map(item=>{
   const other=operand(item);
   if(anchor.reason||other.reason)return {id:item.id,reason:anchor.reason?"anchor: "+anchor.reason:"neighbor: "+other.reason};
-  try{return {id:item.id,...sampleSemanticFillPair(anchor,other)};}catch{return {id:item.id,reason:"fill-sampling-unavailable"};}
+  try{return {id:item.id,...sampleSemanticFillPair(anchor,other)};}catch(e){return {id:item.id,reason:"fill-sampling-unavailable: "+String(e?.name||"Error").slice(0,60)};}
  });
 }
 

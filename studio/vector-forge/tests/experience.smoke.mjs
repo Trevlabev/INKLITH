@@ -184,6 +184,7 @@ try{
     await page.locator("#drawing-isolation-exit").click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false);assert.equal(await other.getAttribute("display"),savedVisibility);assert.notEqual(await other.evaluate(el=>getComputedStyle(el).display),"none");
     await ensureDrawingLayers();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();
     await page.locator('[data-drawing-layer-id="'+second+'"] .drawing-layer-select').click();assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"switching drawing target exits isolation");
+    await row.click();if(!await actions.isVisible())await row.click();await section.getByRole("button",{name:"Isolate Linework",exact:true}).click();await page.keyboard.press("Escape");assert.equal(await page.locator("#drawing-isolation-banner").isVisible(),false,"Escape restores full canvas");
 
 
    }

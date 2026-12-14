@@ -70,7 +70,23 @@ try{
   await page.evaluate(()=>document.getElementById("add-shape").click());await shapeDialog.getByRole("button",{name:"Ellipse",exact:true}).click();assert.equal(await page.locator("#object-list .object-row").count(),shapeCount+1);
   assert.ok(await page.locator("#selection-bar").isVisible());
   // IKX-11: Selection uses the same reserved layout as Transform; verify real viewport bounds.
-  const verifySelectionDock=async()=>{await page.waitForFunction(()=>{const vp=document.getElementById("viewport"),rect=vp.getBoundingClientRect(),bar=document.getElementById("selection-bar").getBoundingClientRect(),rail=document.getElementById("experience-paint-rail").getBoundingClientRect(),overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;return rect.width>40&&rect.height>40&&!overlap(rect,bar)&&!overlap(rect,rail);});};
+  // Poll in Node, not Playwright's in-page string predicate loop: retain the production CSP.
+  const waitDock=async(palette,withInspector=false)=>{
+   const until=Date.now()+5000;let measured;
+   do{
+    measured=await page.evaluate(({palette,withInspector})=>{
+     const bounds=id=>document.getElementById(id).getBoundingClientRect().toJSON();
+     const vp=bounds("viewport"),bar=bounds(palette),rail=bounds("experience-paint-rail"),inspector=bounds("studio-inspector"),workspace=document.querySelector(".workspace").getBoundingClientRect().toJSON();
+     const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+     const docked=!withInspector||(workspace.width>40&&inspector.width>0&&workspace.right<=inspector.left+1);
+     return {ok:vp.width>40&&vp.height>40&&!overlap(vp,bar)&&!overlap(vp,rail)&&docked,vp,bar,rail,inspector,workspace,bodyClass:document.body.className,panel:document.body.dataset.activePanel,mainColumns:getComputedStyle(document.querySelector("main")).gridTemplateColumns,inspectorPosition:getComputedStyle(document.getElementById("studio-inspector")).position};
+    },{palette,withInspector});
+    if(measured.ok)return;
+    await page.waitForTimeout(50);
+   }while(Date.now()<until);
+   assert.fail("Canvas docking "+width+"x"+height+" "+palette+" "+JSON.stringify(measured));
+  };
+  const verifySelectionDock=()=>waitDock("selection-bar");
   await verifySelectionDock();
   const selectionSource=await sourceWithoutUI();
   await page.locator("#fit").evaluate(el=>el.click());
@@ -79,7 +95,7 @@ try{
   // IKX-11: Transform and rail have separate layout tracks; Fit remains a view-only operation.
   const beforeFit=await page.locator("#stage svg").evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll("[data-vf-transform-overlay],[data-vf-node-overlay]").forEach(n=>n.remove());return copy.outerHTML;});
   await page.locator("#fit").evaluate(el=>el.click());
-  await page.waitForFunction(()=>{const vp=document.getElementById("viewport"),rect=vp.getBoundingClientRect(),bar=document.getElementById("transform-bar").getBoundingClientRect(),rail=document.getElementById("experience-paint-rail").getBoundingClientRect();const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;return rect.height>40&&rect.width>40&&!overlap(rect,bar)&&!overlap(rect,rail);});
+  await waitDock("transform-bar");
   const viewFit=await page.locator("#viewport").evaluate(vp=>{const s=getComputedStyle(vp),f=document.getElementById("paper-frame"),w=vp.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight),h=vp.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom);return {fit:f.offsetWidth<=w+1&&f.offsetHeight<=h+1,positive:f.offsetWidth>1&&f.offsetHeight>1};});
   assert.ok(viewFit.fit&&viewFit.positive,"unrotated 100% artwork fits the reserved viewport at "+width+"x"+height);
   assert.equal(await page.locator("#stage svg").evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll("[data-vf-transform-overlay],[data-vf-node-overlay]").forEach(n=>n.remove());return copy.outerHTML;}),beforeFit,"Fit leaves source geometry untouched");
@@ -87,8 +103,7 @@ try{
   const beforeLayersDock=await sourceWithoutUI();
   await page.locator("#experience-layers").click();assert.ok(await page.locator("#studio-inspector").isVisible());
   if(width>600){
-   await page.waitForFunction(()=>{const w=document.querySelector(".workspace").getBoundingClientRect(),p=document.getElementById("studio-inspector").getBoundingClientRect();return w.width>40&&p.width>0&&w.right<=p.left+1;});
-   await verifySelectionDock();
+   await waitDock("selection-bar",true);
    await page.locator("#fit").evaluate(el=>el.click());
    const bounds=await page.locator("#viewport").evaluate(vp=>{const s=getComputedStyle(vp),f=document.getElementById("paper-frame");return f.offsetWidth>1&&f.offsetHeight>1&&f.offsetWidth<=vp.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1&&f.offsetHeight<=vp.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom)+1;});assert.ok(bounds,"artwork fits with Layers docked "+width+"x"+height);
    assert.equal(await sourceWithoutUI(),beforeLayersDock,"docking Layers does not change artwork");

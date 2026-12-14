@@ -107,6 +107,13 @@ try{
    await page.locator("#fit").evaluate(el=>el.click());
    const bounds=await page.locator("#viewport").evaluate(vp=>{const s=getComputedStyle(vp),f=document.getElementById("paper-frame");return f.offsetWidth>1&&f.offsetHeight>1&&f.offsetWidth<=vp.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1&&f.offsetHeight<=vp.clientHeight-parseFloat(s.paddingTop)-parseFloat(s.paddingBottom)+1;});assert.ok(bounds,"artwork fits with Layers docked "+width+"x"+height);
    assert.equal(await sourceWithoutUI(),beforeLayersDock,"docking Layers does not change artwork");
+   // Desktop may retain the compact-only class even when Layers is visible.
+   await page.locator("#experience-layers").click();
+   assert.equal(await page.locator("#studio-inspector").isVisible(),false,"closed Layers must be hidden");
+   const closedDock=await page.evaluate(()=>{const w=document.querySelector(".workspace").getBoundingClientRect(),m=document.querySelector("main").getBoundingClientRect();return Math.abs(w.width-m.width)<=1;});assert.ok(closedDock,"closed Layers must release its entire track");
+   assert.equal(await sourceWithoutUI(),beforeLayersDock,"closing Layers is view-only");
+   await page.locator("#experience-layers").click();await waitDock("selection-bar",true);
+   assert.equal(await sourceWithoutUI(),beforeLayersDock,"reopening Layers is view-only");
   }
   assert.equal(await page.locator("#experience-layer-actions").isVisible(),false,"compact stack hides advanced actions");
   assert.equal(await page.locator("#select-mode").getAttribute("aria-pressed"),"true","opening Layers preserves selection mode");

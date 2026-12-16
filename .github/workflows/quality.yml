@@ -104,6 +104,13 @@ jobs:
           npx playwright install chromium --with-deps
       - name: Install independent PSD QA decoder
         run: python3 -m venv /tmp/inklith-psd-qa && /tmp/inklith-psd-qa/bin/pip install --disable-pip-version-check psd-tools==1.10.13
+      - name: Provision independent video timing decoder (CI only)
+        run: |
+          if ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffprobe -version
       - name: Desktop, phone and tablet browser workflows
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory worker/public > /tmp/inklith-http.log 2>&1 &

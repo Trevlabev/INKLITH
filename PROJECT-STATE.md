@@ -441,3 +441,6 @@ Local gates: 594 Lite + 6 flagship Node tests, Worker preparation and packaged C
 
 ## Lite 0.69.0 — Local diagnostics for semantic review
 Reconciled Diagnostic Core 01 with its Geometry Core variant (one additive geometry.export enum; no geometry UI claimed). Studio Settings now offers a five-minute opt-in, local-only capture of bounded semantic grouping counts, timings and outcomes. Download a redacted integrity-checked JSON report; stop and clear or leave the page to discard capture. No default capture, network upload, artwork, names, prompts, persistent history, or changes to Director/Motion audits. Observations are diagnostic signals, not semantic correctness or automatic interpretation. Leave authenticated/device acceptance open. Roll back by reviewed forward revert and requalification through canonical main.
+
+### Lite 0.69.0 qualification correction
+Run 50432389999 correctly withheld the mirror: pre-existing browser checks selected any descendant summary inside Studio settings, which now includes the new Local diagnostics disclosure. Scope the five legacy test locators to the Studio settings trigger. Existing workflow checks and product behavior are unchanged. Requalify the same unpublished version before any new feature is pushed.

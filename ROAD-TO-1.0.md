@@ -268,3 +268,6 @@ Reuse the existing Geometry Core and Precision source-operand path; one closed s
 
 ### C — Linked assembly recipe study (0.76.0 candidate)
 Mount recovered sweep and frame code through the existing local cancellable geometry worker and preview. Expose reproducible recipes and named GLB hierarchy without a second document store. Keep dimensions in metres. Honor existing shape controls and reject unsupported input. This is an advanced recipe interface, not yet a direct-manipulation assembly editor or animation system.
+
+### C/E — Single-part rigid pivot pose (0.77.0 candidate)
+Use existing frame and pivot math in the procedural geometry worker for temporary preview and posed GLB snapshots. Controls appear only for a validated assembly and invalidate prior pose downloads when settings or recipe change. Source recipe stays at rest. This is not the Motion timeline or independent animation support for imported multi-node GLB.

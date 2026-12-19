@@ -487,3 +487,6 @@ Connect the existing local Geometry Core extrusion, mesh validation, preview and
 
 ## Lite 0.76.0 candidate — Linked 3D assembly
 The existing Shape construction workspace now exposes the recovered R5 swept-part and framed assembly evaluator as a local recipe study. Load an editable starter, or paste a version-2 JSON recipe; preview the shaded parts and export a GLB with named nodes, hierarchy, materials, and attachment/pivot metadata, plus the recipe for regeneration. Use an exported single-solid recipe as one part where compatible. No source SVG edits, arbitrary raster inference, global collision guarantee, or new Kappa Motion importer. Pose playback and direct manipulation remain outside this release.
+
+## Lite 0.77.0 candidate — Assembly pivot pose preview
+Connect the existing R5 rigid pivot evaluator to the linked assembly study. After a valid assembly builds, choose one named part, local X/Y/Z axis, and an angle from −180° to 180°. Preview a pose, download a static posed GLB, or return to the exact rest state. Child transforms follow the posed parent; an off-pivot attachment may separate. The JSON export is the original rest recipe, and neither the recipe nor source artwork changes. No keyframes, skeletal deformation, collision guarantee, or new Motion importer.

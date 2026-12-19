@@ -204,3 +204,5 @@ try{
 await import("./semantic-context.smoke.mjs");
 
 await import("./procedural-geometry.smoke.mjs");
+
+await import("./semantic-edit.smoke.mjs");

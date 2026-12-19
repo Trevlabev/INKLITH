@@ -493,3 +493,6 @@ Connect the existing R5 rigid pivot evaluator to the linked assembly study. Afte
 
 ### 0.77.0 deployment-run qualification correction
 Canonical quality passed; destination run 50447971203 stopped before deployment when Chromium emitted no second-rest GLB download event. Initial assembly and posed GLB downloads had already completed. Retain real original and posed download checks and compare the exact bytes of repeat saves at the same download button's Blob boundary, independent of repeated-download delivery. No runtime or version change.
+
+## Lite 0.78.0 candidate — Use a selected outline as a linked assembly base
+The existing assembly example can start directly from one supported selected vector shape. Width/depth are explicit in metres; the swept stem keeps its attachment to the new base, and part identities remain separate. The generated editable JSON recipe replaces only the in-panel draft; the illustration remains untouched. Unsupported input preserves the current draft. This is an integration of the existing extrusion and assembly evaluators, not single-image reconstruction or a general assembly designer.

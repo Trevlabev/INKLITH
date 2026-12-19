@@ -484,3 +484,6 @@ An approved source object now keeps its exact Illustration object ID and each re
 
 ## Lite 0.75.0 candidate — Selected outline to 3D
 Connect the existing local Geometry Core extrusion, mesh validation, preview and GLB export to a single selected straight-edged filled outline. Existing affine transforms affect the footprint; explicit width and depth set physical scale. Export a separate closed solid and reproducible JSON without modifying the source drawing. Unsupported curved, compound, hidden, or non-plane input is refused. Paint, strokes and effects are not copied. No model calls; swept assemblies, pivots and Motion import are not integrated by this increment.
+
+## Lite 0.76.0 candidate — Linked 3D assembly
+The existing Shape construction workspace now exposes the recovered R5 swept-part and framed assembly evaluator as a local recipe study. Load an editable starter, or paste a version-2 JSON recipe; preview the shaded parts and export a GLB with named nodes, hierarchy, materials, and attachment/pivot metadata, plus the recipe for regeneration. Use an exported single-solid recipe as one part where compatible. No source SVG edits, arbitrary raster inference, global collision guarantee, or new Kappa Motion importer. Pose playback and direct manipulation remain outside this release.

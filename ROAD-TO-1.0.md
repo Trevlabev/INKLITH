@@ -265,3 +265,6 @@ An approved source object now keeps its exact Illustration object ID and each re
 
 ### C — Convert one editable outline to a separate solid (0.75.0 candidate)
 Reuse the existing Geometry Core and Precision source-operand path; one closed straight-edged shape only. Show preview and download under Shape construction studies → Procedural 3D assets. Test transformed footprint, topology, no document mutation, invalidation, unsupported contours, and the unchanged six-form export matrix. Preserve original source and do not infer missing geometry. Assembly and frame/pose integration remain separate.
+
+### C — Linked assembly recipe study (0.76.0 candidate)
+Mount recovered sweep and frame code through the existing local cancellable geometry worker and preview. Expose reproducible recipes and named GLB hierarchy without a second document store. Keep dimensions in metres. Honor existing shape controls and reject unsupported input. This is an advanced recipe interface, not yet a direct-manipulation assembly editor or animation system.

@@ -444,3 +444,6 @@ Reconciled Diagnostic Core 01 with its Geometry Core variant (one additive geome
 
 ### Lite 0.69.0 qualification correction
 Run 50432389999 correctly withheld the mirror: pre-existing browser checks selected any descendant summary inside Studio settings, which now includes the new Local diagnostics disclosure. Scope the five legacy test locators to the Studio settings trigger. Existing workflow checks and product behavior are unchanged. Requalify the same unpublished version before any new feature is pushed.
+
+## Lite 0.70.0 — Procedural 3D assets
+Geometry Core's six validated model families are available under Illustration → Geometry → Shape construction studies → Procedural 3D assets. Adjust dimensions, detail and color, inspect the local isometric preview, and export a GLB or editable source JSON. A bounded worker can be cancelled; input changes invalidate previous exports. The SVG, project schema, Motion and Body Studio stay untouched. Geometry is newly generated, not reconstructed; this is not a general modeler or collision solver. Verified packaged desktop, phone and tablet flows and decoded all six default GLBs independently for watertightness, positive volume, pivot and anchor metadata. Assembly integration, pivot parenting and broader collision sampling remain separate.

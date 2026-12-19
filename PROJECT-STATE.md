@@ -490,3 +490,6 @@ The existing Shape construction workspace now exposes the recovered R5 swept-par
 
 ## Lite 0.77.0 candidate — Assembly pivot pose preview
 Connect the existing R5 rigid pivot evaluator to the linked assembly study. After a valid assembly builds, choose one named part, local X/Y/Z axis, and an angle from −180° to 180°. Preview a pose, download a static posed GLB, or return to the exact rest state. Child transforms follow the posed parent; an off-pivot attachment may separate. The JSON export is the original rest recipe, and neither the recipe nor source artwork changes. No keyframes, skeletal deformation, collision guarantee, or new Motion importer.
+
+### 0.77.0 deployment-run qualification correction
+Canonical quality passed; destination run 50447971203 stopped before deployment when Chromium emitted no second-rest GLB download event. Initial assembly and posed GLB downloads had already completed. Retain real original and posed download checks and compare the exact bytes of repeat saves at the same download button's Blob boundary, independent of repeated-download delivery. No runtime or version change.

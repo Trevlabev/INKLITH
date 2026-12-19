@@ -450,3 +450,6 @@ Geometry Core's six validated model families are available under Illustration �
 
 ## Lite 0.71.0 — Right elbow preview in Body Studio
 Extend the original left-elbow renderer to right-arm focus with the same bounded 0–30 degree range and rest mesh. Switching focus clears the pose preview; left-arm and full-body defaults are unchanged. No persistent pose, change to design UVs, projection or schema, or new mesh engine. Same-fixture numeric comparison retained UV/index data, no measured seam splits or new self-intersections across sampled left and right poses, and retained all sampled anchor face IDs. This is not physical, anatomical or global collision certification.
+
+### Lite 0.71.0 qualification correction
+The broader guided-composite test caught a project-switch regression: clearing the Body preview intentionally calls resetBend() without a region, but the new side resolver called startsWith on that missing value. Restore the no-region path so a new project can commit and its composite session attaches. Keep the right-arm behavior and all quality gates. The composite smoke now confirms successful draft application and enabled selective replacement immediately; no retry or timing workaround.

@@ -1,9 +1,9 @@
 {
   "version": 1,
   "domain": "inklith.ink",
-  "sourceCommit": "33fc91633832dae915a09912ea44f6e3882b5def",
-  "homepageBlob": "dbce7a522a9c03f8c0d629a5dc167578e09eefb5",
-  "sections": 6,
+  "sourceCommit": "590bffc6acf753092c8cf3c692952cf883c4d8a2",
+  "homepageBlob": "7e8e220921eee9e4098f767a73abba937b7763ab",
+  "sections": 7,
   "scripts": 8,
   "inventory": {
     "studioMarkupUrls": [

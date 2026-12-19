@@ -453,3 +453,7 @@ Extend the original left-elbow renderer to right-arm focus with the same bounded
 
 ### Lite 0.71.0 qualification correction
 The broader guided-composite test caught a project-switch regression: clearing the Body preview intentionally calls resetBend() without a region, but the new side resolver called startsWith on that missing value. Restore the no-region path so a new project can commit and its composite session attaches. Keep the right-arm behavior and all quality gates. The composite smoke now confirms successful draft application and enabled selective replacement immediately; no retry or timing workaround.
+
+
+## Website applied intelligence refresh — 2026-12-18
+Website-only editorial refresh from 590bffc6acf753092c8cf3c692952cf883c4d8a2. Updated workbench positioning and added research/collaboration section covering Surface, Living Canvas, Pigment and Chromatic Intelligence with explicit development distinctions. Eight embedded scripts preserved exactly; duplicate-ID check passed. Homepage baseline updated; full CI, browser and live verification pending. No Lite release marker or app changes. Rollback by forward revert of website commit.

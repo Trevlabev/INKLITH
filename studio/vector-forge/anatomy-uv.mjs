@@ -313,3 +313,20 @@ export function previewKnee(mesh,joints,degrees,buckets,side="l"){
 }
 
 export function previewLeftElbow(mesh,joints,degrees,buckets){return previewElbow(mesh,joints,degrees,buckets,"l");}
+
+// Head/neck rotation with a continuous cervical blend; no face-specific
+// deformation or inferred physical strain. Identical seam positions move identically.
+export function previewHeadTurn(mesh,joints,degrees){
+ if(!Number.isFinite(degrees)||Math.abs(degrees)>30)throw Error("Head turn preview supports ±30 degrees");
+ if(!degrees)return mesh;
+ const neck=joints.neck,head=joints.head;
+ const pivot=neck.map((v,i)=>v-mesh.origin[i]),span=Math.max(.24,head[1]-neck[1]+.12);
+ const positions=mesh.positions.slice();
+ for(let i=0;i<positions.length;i+=3){
+  const x=positions[i]-pivot[0],y=positions[i+1]-pivot[1],z=positions[i+2]-pivot[2];
+  const t=Math.min(1,Math.max(0,(y+.16)/span));if(!t)continue;
+  const a=degrees*Math.PI/180*t*t*(3-2*t),c=Math.cos(a),s=Math.sin(a);
+  positions[i]=pivot[0]+x*c+z*s;positions[i+2]=pivot[2]+z*c-x*s;
+ }
+ return {...mesh,positions};
+}

@@ -1,10 +1,11 @@
 import {readProjectGeometry,saveProjectGeometry,projectMotionKey} from "./motion-project-store.mjs";
 import {exampleAssemblyRecipe,assemblyFromOutline,assemblyFromArtwork} from "./procedural-assembly.mjs";
-import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
+import {artworkRevolutionRecipe,artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
  "linked-assembly":{},
  "artwork-extrusion":{width:.2,depth:.02},
+ "artwork-revolution":{height:.25,segments:48},
  plate:{width:1.2,length:.8,depth:.14,chamfer:.12,bevel:.15},
  gear:{radius:.55,root:.78,depth:.12,teeth:16},
  crystal:{radius:.35,height:1.6,sides:6,tip:.16},
@@ -70,7 +71,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
    label.textContent=labels[key]??key[0].toUpperCase()+key.slice(1);input.type="number";
    input.step=["teeth","sides","segments","profileSegments"].includes(key)?"1":"any";input.value=String(value);input.dataset.parameter=key;
    label.append(input);return label;
-  }));status.textContent=isAssembly?"Edit the example or paste a version 2 recipe, then build.":family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape, or opt in to sampled curves. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
+  }));status.textContent=isAssembly?"Edit the example or paste a version 2 recipe, then build.":family.value==="artwork-revolution"?"Select one vertically symmetric closed silhouette. The unseen volume is constructed by revolving its measured radius; artwork remains unchanged.":family.value==="artwork-extrusion"?"Select one closed straight-edged vector shape, or opt in to sampled curves. Set width and depth, then build.":"Set dimensions, then build a separate local asset.";
  }
  family.onchange=setup;controls.oninput=color.oninput=sampleCurves.onchange=invalidate;
  recipeText.oninput=()=>{validatedText=null;invalidate();};
@@ -99,7 +100,7 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   if(inputs.some(i=>!i.validity.valid||!Number.isFinite(i.valueAsNumber)))return status.textContent="Enter a valid number for each parameter.";
   const material=[1,3,5].map(i=>parseInt(color.value.slice(i,i+2),16)/255).concat(1);
   let recipe;
-  try{recipe=family.value==="linked-assembly"?{family:family.value,text:recipeText.value}:family.value==="artwork-extrusion"?(importedProfile?{version:1,id:"studio-artwork-extrusion",family:family.value,parameters:{profile:importedProfile.profile.map(([x,z])=>[x*(parameters.width/importedProfile.width),z*(parameters.width/importedProfile.width)]),depth:parameters.depth},material}:artworkExtrusionRecipe(sourceOutline(),{...parameters,material,sampleCurves:sampleCurves.checked})):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
+  try{recipe=family.value==="artwork-revolution"?(importedProfile?{version:1,id:"studio-artwork-revolution",family:family.value,parameters:{profile:importedProfile.profile.map(([r,y])=>[r*parameters.height/importedProfile.height,y*parameters.height/importedProfile.height]),segments:parameters.segments},material}:artworkRevolutionRecipe(sourceOutline(),{...parameters,material})):family.value==="linked-assembly"?{family:family.value,text:recipeText.value}:family.value==="artwork-extrusion"?(importedProfile?{version:1,id:"studio-artwork-extrusion",family:family.value,parameters:{profile:importedProfile.profile.map(([x,z])=>[x*(parameters.width/importedProfile.width),z*(parameters.width/importedProfile.width)]),depth:parameters.depth},material}:artworkExtrusionRecipe(sourceOutline(),{...parameters,material,sampleCurves:sampleCurves.checked})):{version:1,id:"studio-"+family.value,family:family.value,parameters,material};}
   catch(e){status.textContent=e.message;return;}
   dispatch(recipe);
  };
@@ -156,6 +157,13 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
     if(!(width>0))throw Error("Invalid saved outline width.");
     profile={profile:points,width};parameters.width=width;
    }
+   if(recipe.family==="artwork-revolution"){
+    const points=parameters.profile;
+    if(!Array.isArray(points)||points.length<3||points.length>128||!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error("Invalid saved revolution profile.");
+    const height=Math.max(...points.map(p=>p[1]))-Math.min(...points.map(p=>p[1]));
+    if(!(height>0))throw Error("Invalid saved height.");
+    profile={profile:points,height};parameters.height=height;
+   }
    if(Object.keys(defaults[recipe.family]).some(k=>!Number.isFinite(parameters[k])))throw Error("Missing saved parameters.");
    family.value=recipe.family;setup();importedProfile=profile;
    for(const input of controls.querySelectorAll("input"))input.value=String(parameters[input.dataset.parameter]);
@@ -163,5 +171,5 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
    dispatch(recipe);
  }
  window.addEventListener("pagehide",clear);setup();
- return ()=>{if(family.value==="artwork-extrusion"&&(worker||result||importedProfile)){importedProfile=null;invalidate();}if(root.open)queueStudies();};
+ return ()=>{if(["artwork-extrusion","artwork-revolution"].includes(family.value)&&(worker||result||importedProfile)){importedProfile=null;invalidate();}if(root.open)queueStudies();};
 }

@@ -128,6 +128,9 @@ jobs:
           node build/planar-completion-audit.mjs /tmp/inklith-planar-completion
           node tests/mobile-workflows.smoke.mjs
           node tests/procedural-geometry.smoke.mjs
+          node tests/pigment-inventory.smoke.mjs
+          node tests/skin-reference.smoke.mjs
+          node tests/skin-reference.smoke.mjs --experience
           # Run every experience suite even if a sibling suite fails; retain a failing exit status.
           experience_failure=0
           for suite in experience-director experience experience-touch experience-body experience-production; do

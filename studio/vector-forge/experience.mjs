@@ -424,7 +424,7 @@ export function installExperience(doc=document){
  const importChoices=[
   ["import-svg","Bring in editable vector artwork from an SVG file."],
   ["import-project","Open an INKLITH artwork file with its editable content."],
-  ["import-complete","Restore a portable studio ZIP or unified JSON backup."]
+  ["import-complete","Restore artwork, anatomy and project settings from a Studio ZIP or unified JSON backup."]
  ];
  const importNodes=importChoices.map(([id,description])=>{
   const input=$(id),node=input.closest("label"),marker=doc.createComment("gallery import origin");

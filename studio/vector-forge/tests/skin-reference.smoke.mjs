@@ -26,5 +26,34 @@ try{
  await at("#native-uv-import").setInputFiles({name:"restore.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(layout))});await at("#native-uv-status").filter({hasText:"Surface layout restored"}).waitFor({state:"attached"});
  assert.equal(await at("#native-uv-skin").inputValue(),"#f3cfb5");
  assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),before);
+ // An isolated existing tattoo is a separate reference layer, not an inferred segmentation.
+ const reference=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=96;c.height=96;const g=c.getContext("2d");g.strokeStyle="#48384f";g.lineWidth=3;g.beginPath();g.arc(48,48,28,0,Math.PI*2);g.stroke();g.beginPath();g.moveTo(25,48);g.lineTo(71,48);g.stroke();return c.toDataURL().split(",")[1];});
+ await at("#native-uv-image").setInputFiles({name:"existing-isolated-reference.png",mimeType:"image/png",buffer:Buffer.from(reference,"base64")});
+ await at("#native-uv-list option").nth(2).waitFor({state:"attached"});
+ await at("#native-layer-lock").evaluate(e=>{e.checked=true;e.dispatchEvent(new Event("change"));});
+ const mapped=JSON.parse(await save("native-uv-save"));assert.equal(mapped.placements.length,2);assert.equal(mapped.placements[1].locked,true);assert.notEqual(mapped.placements[0].id,mapped.placements[1].id);
+ const atlas=await at("#native-uv-atlas").evaluate(e=>e.toDataURL());
+ const bend=at("#native-bend");const rest=await at("#native-uv-preview").evaluate(e=>e.toDataURL());
+ await bend.evaluate(e=>{e.value="30";e.dispatchEvent(new Event("change"));});
+ const flex=await at("#native-uv-preview").evaluate(e=>e.toDataURL());
+ assert.notEqual(flex,rest);assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),atlas);
+ if(process.env.INKLITH_EVIDENCE_DIR&&experience){await page.screenshot({path:process.env.INKLITH_EVIDENCE_DIR+"/anatomy-existing-tattoo-flex.png"});}
+ await at("#native-uv-import").setInputFiles({name:"reference-layout.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(mapped))});
+ await at("#native-uv-status").filter({hasText:"Surface layout restored"}).waitFor({state:"attached"});
+ assert.deepEqual(JSON.parse(await save("native-uv-save")),mapped);
+ assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),atlas);
+ await at("#save-state").filter({hasText:"Unified local draft saved"}).waitFor({state:"attached"});
+ const complete=JSON.parse(await save("export-complete"));assert.equal(complete.version,2);assert.deepEqual(complete.anatomy,mapped);
+ await page.reload();await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ if(experience){await at('#experience-mode [data-destination="gallery"]').click();await at('[data-home-tab="body"]').click();}else await at('.workspaces button[data-workspace="body"]').click();
+ await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
+ assert.equal(await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),atlas);
+ const resumed=JSON.parse(await save("export-complete"));assert.deepEqual(resumed,complete);
+ await at("#import-complete").setInputFiles({name:"moth-complete.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(complete))});
+ await at("#document-status").filter({hasText:"Unified local project ready"}).waitFor({state:"attached"});
+ await at("#native-uv-region-info").filter({hasText:"2/12 tattoos"}).waitFor({state:"attached"});
+ const imported=JSON.parse(await save("export-complete"));assert.notEqual(imported.id,complete.id);assert.deepEqual(imported.anatomy,complete.anatomy);assert.equal(imported.artwork.svg,complete.artwork.svg);
+ console.log("Complete artwork + two anatomy placements persist across browser close/reload and reversible backup re-import.");
+ console.log("Two distinct tattoo placements, isolated existing reference locked, elbow articulation and exact layout restore PASS.");
  assert.deepEqual(errors,[]);console.log("Botanical moth Body Studio: artwork placement, private synthetic reference sampling, explicit screen-color apply, no raw photo in layout, exact atlas and layout reopen PASS");
 }finally{await browser.close();}

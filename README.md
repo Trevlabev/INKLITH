@@ -2,11 +2,11 @@
 
 From first line to living art.
 
-Independent GreenKappa Labs product family — migration staging. The complete tracked three-tree baseline is acquired byte-for-byte. Existing authenticated INKLITHLite remains hosted by the original Cloudflare Worker; this repository does not deploy it. The flagship is an early document prototype, not a released native app.
+INKLITH Lite is GreenKappa Labs’ flagship creative application, prioritizing tattoo and body-art workflows in the browser and on tablets. The authenticated Lite service uses the existing Cloudflare Worker and gated canonical mirror. The separate historical document prototype remains research only; no Windows or premature Apple-native distribution is planned in this increment.
 
 ## Source layout
 - [INKLITHLite](studio/vector-forge/README.md): browser studio, vector construction, material treatments, Body Studio, exports and Worker implementation.
-- [Flagship foundation](studio/inklith/README.md): document architecture and shared interface.
+- [Historical document foundation](studio/inklith/README.md): document architecture and shared interface.
 - [Asset Core](studio/asset-core/README.md): reviewed tracked asset packs and provenance.
 
 ## Development

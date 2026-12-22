@@ -1,3 +1,5 @@
+import {motionProjectIdentity,writeProjectMotion,projectMotionKey} from "./motion-project-store.mjs";
+import {readMotionZip} from "./motion-preview.mjs";
 import {openMotionPackage,readMotionSidecar,writeMotionSidecar} from "./motion-preview.mjs";
 import {MOTION_MAX_BYTES} from "./motion-export.mjs";
 import {PRESETS,presetChannels,presetScene} from "./motion-presets.mjs";
@@ -44,7 +46,7 @@ reportButton.onclick=async()=>{
 window.addEventListener("pagehide",clearMotionDiagnostic);
 const motionTrace=operation=>motionDiagnostic.enabled("TRACE")?motionDiagnostic.begin(operation):null;
 const motionFinish=(trace,status,code,metrics)=>{if(trace)motionDiagnostic.finish(trace,{status,code,metrics});};
-let sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
+let projectMotion=null,sourcePackage=null,videoAbort=null,performanceCapture=null,routeDraft=null,exportedAnimation=null;
 const workspace=mountMotionWorkspace();
 mountPreviewBackgrounds();
 let displayLabels=new Map();const targetLabel=o=>displayLabels.get(o.id)||o.name;
@@ -66,7 +68,7 @@ function availability(){
  $("export-video").disabled=busy||!session||scene.durationMs<1000||scene.durationMs>30000;
  if(exportedAnimation&&(exportedAnimation.session!==session||exportedAnimation.scene!==serialize()))clearExportResult();
  $("export-download").setAttribute("aria-disabled",String(busy||!exportedAnimation));$("export-share").disabled=busy||!exportedAnimation;
- $("save-package").disabled=busy||!sourcePackage;
+ $("save-package").disabled=busy||!sourcePackage; $("save-project-motion").disabled=busy||!sourcePackage||!projectMotion;
  $("perform-arm").disabled=busy||!session||!$("perform-target").value||scene.durationMs<1000||scene.durationMs>30000;
  $("perform-cancel").hidden=!performanceCapture;
  $("route-draw").disabled=$("perform-arm").disabled;$("route-load").disabled=$("perform-arm").disabled;
@@ -206,7 +208,7 @@ async function loadFile(file,kind){
  stop();busy=true;availability();notice("Validating "+file.name+"…");let candidate=null;
  try{
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
+  if(kind==="package"){candidate=await openMotionPackage(bytes);const initial=candidate.initial(),reference=candidate.partial?"Selected layers verified against the batch preview. ":"Artwork verified against master. ";install(candidate,initial,file.name);sourcePackage=file;projectMotion=null;$("motion-project-status").textContent="Opened standalone artwork. Export ZIP and scene to keep it.";transformWorkspace.refresh();candidate=null;notice(reference+scene.objects.length+" layers loaded locally.");}
   else{if(!session)throw Error("Open the matching artwork ZIP first");const initial=readMotionSidecar(bytes,session);install(session,initial,filename);notice("Motion scene restored against matching artwork ZIP.");}
  motionFinish(trace,"success","OK",{sourceCount:scene.objects.length});return true;
  }catch(e){motionFinish(trace,"failed","VALIDATION_FAILED");candidate?.dispose();notice(e.message,true);return false;}finally{busy=false;availability();}
@@ -740,4 +742,31 @@ window.addEventListener("beforeunload",e=>{if(dirty()){e.preventDefault();e.retu
 window.addEventListener("pagehide",e=>{aiAbort?.abort();videoAbort?.abort();stop();if(!e.persisted){clearExportResult();session?.dispose();}});
 availability();
 $("export-format").onchange();
-if(receiveMotionHandoff(file=>loadFile(file,"package"),message=>notice(message,true)))notice("Receiving artwork from INKLITH…");
+$("save-project-motion").onclick=async()=>{
+ if(!projectMotion||!scene||!sourcePackage||busy)return;
+ const current=projectMotion,snapshot=serialize(),file=sourcePackage;
+ try{
+  $("save-project-motion").disabled=true;
+  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename},current.token);
+  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export files for portable backup.";}
+ }catch(e){notice(e.message,true);$("motion-project-status").textContent="Local save failed. Export the matching ZIP and scene; previous saved data was not removed.";}
+ finally{availability();}
+};
+async function receiveProjectMotion(file,context){
+ let accepted=null;
+ if(context?.identity){
+  try{
+   const bytes=new Uint8Array(await file.arrayBuffer()),zip=readMotionZip(bytes);
+   const artwork=JSON.parse(new TextDecoder().decode(zip.read("artwork.json"))),identity=await motionProjectIdentity(artwork);
+   if(projectMotionKey(identity)!==projectMotionKey(context.identity))throw Error("Motion project identity mismatch.");
+   accepted={identity,token:typeof context.token==="string"?context.token:null};
+  }catch(e){notice("Project association could not be verified: "+e.message,true);return false;}
+ }
+ if(!await loadFile(file,"package"))return false;
+ if(accepted&&typeof context.scene==="string"){
+  if(!await loadFile(new File([context.scene],"saved-project.motion.json",{type:"application/json"}),"scene"))return false;
+ }
+ if(accepted){projectMotion=accepted;$("motion-project-status").textContent=context.scene?"Recovered saved Motion for this artwork revision.":"Save Motion here to resume this artwork without exporting and importing a ZIP.";availability();}
+ return true;
+}
+if(receiveMotionHandoff(receiveProjectMotion,message=>notice(message,true)))notice("Receiving artwork from INKLITH…");

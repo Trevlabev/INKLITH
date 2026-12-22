@@ -24,6 +24,17 @@ try{
  await at("#pigment-owned-only").uncheck();
  await at("#pigment-matches").filter({hasText:"Paper"}).waitFor();
  assert.equal(await at("#stage").innerHTML(),before,"Matching swatches does not change original artwork");
+ // Explicit digital pigment application affects one vector fill; matching alone never mutates the master.
+ const id=await at('#stage path[fill="#557a60"]').first().getAttribute("id");
+ await at('.workspaces button[data-workspace="studio"]').click();await at('.tabs button[data-tab="geometry"]').click();
+ await at("#regions").evaluate((e,id)=>{e.value=id;e.dispatchEvent(new Event("change",{bubbles:true}));},id);
+ await open();await at("#pigment-select").selectOption({label:"Synthetic fixture · Ochre · owned"});await at("#pigment-apply-fill").click();
+ assert.equal(await at('#stage #'+id).getAttribute("fill"),"#d5ad64");
+ await at("#pigment-select").selectOption({label:"Synthetic fixture · Paper"});await at("#pigment-apply-fill").click();
+ await at("#pigment-status").filter({hasText:"Choose an owned pigment."}).waitFor();
+ assert.equal(await at('#stage #'+id).getAttribute("fill"),"#d5ad64");
+ await at("#undo").click();assert.equal(await at('#stage #'+id).getAttribute("fill"),"#557a60");
+
  await at("#pigment-suggest").click();await at("#pigment-status").filter({hasText:"Not an ink mixing recipe."}).waitFor();
  await at("#pigment-mix-a").selectOption({label:"Synthetic fixture · Forest · owned"});
  await at("#pigment-mix-b").selectOption({label:"Synthetic fixture · Ochre · owned"});

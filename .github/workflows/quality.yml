@@ -131,6 +131,10 @@ jobs:
           node tests/structured-contour.smoke.mjs
           node tests/semantic-portrait-review.smoke.mjs
           node tests/convergence-navigation.smoke.mjs
+          node tests/tablet-creative.smoke.mjs
+          node tests/project-motion-continuity.smoke.mjs
+          node tests/project-geometry-continuity.smoke.mjs
+          node tests/caliber-tattoo-workflow.smoke.mjs
           node tests/beta-moth-convergence.smoke.mjs
           node tests/pigment-inventory.smoke.mjs
           node tests/skin-reference.smoke.mjs

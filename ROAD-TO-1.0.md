@@ -271,3 +271,6 @@ Mount recovered sweep and frame code through the existing local cancellable geom
 
 ### C/E — Single-part rigid pivot pose (0.77.0 candidate)
 Use existing frame and pivot math in the procedural geometry worker for temporary preview and posed GLB snapshots. Controls appear only for a validated assembly and invalidate prior pose downloads when settings or recipe change. Source recipe stays at rest. This is not the Motion timeline or independent animation support for imported multi-node GLB.
+
+## Founder Lite-first milestone sequence — December 22
+Retain c92f146e convergence foundation. Next: Unified Creative Workspace and computational creative intelligence, then accepted Lite Beta 1.0, further tablet/Apple Pencil excellence, eventual Apple platform convergence after profiling and authorization, and mature 1.0. Proposed 0.90/0.95 are planning milestones, not present releases. 0.81.0 is an incremental unified workspace improvement, not accepted beta. Local revision-bound Motion and geometry recovery, scoped owned pigment assignment, pointer cancellation repair, and real tattoo/portrait/moth workflows are implemented; portable all-in-one project and physical Apple testing are outstanding. No separate Windows or Apple packaging work. Keep existing release and source integrity gates.

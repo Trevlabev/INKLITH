@@ -1,3 +1,4 @@
+import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
 import {installSkinReference} from "./skin-reference-ui.mjs";
 import {installPigmentInventory} from "./pigment-ui.mjs";
 import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan} from "./semantic-edit.mjs";
@@ -843,7 +844,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg), ids=currentObjectIds();
   if(ids.length!==1)throw Error("Select exactly one vector shape.");
   return precisionOperand(lookup(svg,ids[0]),svg);
- });
+ },()=>motionProjectIdentity(structuredClone(state)));
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -1574,7 +1575,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  });
  $("stage").addEventListener("pointermove",e=>{if(moveRasterStroke(e)||moveSculptDrag(e)||moveTransformGesture(e))return;if(brushActive){moveBrush(e);return;}if(drag&&e.pointerId===drag.id){e.preventDefault();if(drag.kind==="node"){const p=localPoint(e,drag.el);drag.segments[drag.i].values[drag.j]=p.x;drag.segments[drag.i].values[drag.j+1]=p.y;drag.el.setAttribute("d",formatEditablePath(drag.segments));drawNodes();}else{const p=localPoint(e,drag.el.parentNode);drag.dx=p.x-drag.start.x;drag.dy=p.y-drag.start.y;drag.el.setAttribute("transform",moveTransform(drag.original,drag.dx,drag.dy));}return;}if(!draw||e.pointerId!==draw.id)return;e.preventDefault();const svg=$("stage").querySelector("svg"),events=e.getCoalescedEvents?.();for(const event of events?.length?events:[e]){const p=point(event,svg),last=draw.points.at(-1);if(Math.hypot(p.x-last.x,p.y-last.y)>.5&&draw.points.length<3000)draw.points.push(p);}draw.path.setAttribute("d",penOutline(draw.points,Number($("pen-width").value)));});
  $("stage").addEventListener("pointerup",e=>{if(finishLayerPick(e))return;if(finishRasterStroke(e)||finishSculptDrag(e)||finishTransformGesture(e))return;if(brushActive){finishBrush(e);return;}if(drag&&drag.id===e.pointerId){const done=drag;drag=null;if(done.kind==="node")edit(el=>el.setAttribute("d",formatEditablePath(done.segments)),"Bézier handle updated.");else edit(el=>el.setAttribute("transform",moveTransform(done.original,done.dx,done.dy)),"Region moved.");return;}if(!draw||draw.id!==e.pointerId)return;const g=draw,d=penOutline(g.points,Number($("pen-width").value)),opacity=g.opacity??1;g.path.remove();draw=null;if(!d)return;try{if(g.base!==state)throw Error("Artwork changed during drawing.");const svg=parse(state.svg),id=uid();drawingParent(svg,g.layer).append(node("path",{...g.compensation,id,d,fill:$("pen-color").value,opacity,"data-vf-label":"Freehand contour"}));commit({...state,svg:serial(svg)},id);status("Editable contour added.");}catch(err){render();status(err.message);}});
- $("stage").addEventListener("lostpointercapture",e=>{if(layerPickGesture?.id===e.pointerId)layerPickGesture=null;if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);});
+ $("stage").addEventListener("lostpointercapture",e=>{
+  if(layerPickGesture?.id===e.pointerId)layerPickGesture=null;
+  if(rasterStroke&&!rasterStroke.ended&&rasterStroke.pointer===e.pointerId){cancelRasterStroke();render();}
+  if(sculptDrag)finishSculptDrag(e,true);if(transformDrag)finishTransformGesture(e,true);
+  // iPad/pen capture can disappear during OS interruption or a palm contact.
+  // Only cancel the owned transient edit; ordinary pointerup has already committed.
+  let interrupted=false;
+  if(draw?.id===e.pointerId){draw.path.remove();draw=null;interrupted=true;}
+  if(drag?.id===e.pointerId){drag=null;interrupted=true;}
+  if(brushActive?.pointer===e.pointerId){cancelBrush();interrupted=true;}
+  if(interrupted){render();status("Interrupted canvas edit cancelled. Artwork unchanged.");}
+ });
  $("stage").addEventListener("pointercancel",e=>{layerPickGesture=null;if(rasterStroke){cancelRasterStroke();render();return;}if(sculptDrag){finishSculptDrag(e,true);return;}if(finishTransformGesture(e,true))return;cancelBrush();draw?.path.remove();draw=null;if(drag){drag=null;render();}});
  $("select-mode").onclick=()=>setMode("select");$("draw-mode").onclick=()=>setMode("draw");$("move-mode").onclick=()=>{wholeTransformIds=null;if(document.body.classList.contains("experience")&&layerRasterFocus){rasterTransformActive=true;}else{rasterTransformActive=false;if(document.body.classList.contains("experience"))layerSet=new Set(currentObjectIds());}setMode("move");};$("nodes-mode").onclick=()=>setMode("nodes");$("zoom").oninput=()=>{fit();drawNodes();};$("fit").onclick=()=>{$("zoom").value=100;viewRotation=0;fit();$("viewport").scrollTo(0,0);drawNodes();};$("rotate-left").onclick=()=>turnView(-15);$("rotate-right").onclick=()=>turnView(15);$("rotate-reset").onclick=()=>turnView(-viewRotation);window.addEventListener("resize",()=>{fit();drawNodes();});
  $("background").onchange=()=>{$("paper").className="paper "+({white:"",transparent:"checker",skin:"skin",dark:"dark"}[$("background").value]);};
@@ -3153,7 +3165,24 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const say=m=>{notice.textContent=m;status(m);};
   let composite=null,full=null,layer=null,crop=null;
   try{
-   const source=structuredClone(state),svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
+   const source=structuredClone(state);
+   let projectContext=null,storedMotion=null;
+   if(handoff&&globalThis.crypto?.subtle){
+    try{
+     const identity=await motionProjectIdentity(source);
+     storedMotion=await readProjectMotion(identity);projectContext={identity,scene:null,token:null};
+    }catch(e){
+     // Local storage errors never replace or discard a previous scene.
+     say("Local Motion recovery unavailable. Preparing a fresh package without replacing saved Motion.");
+    }
+    if(storedMotion){
+     say("Resuming saved Motion for this exact artwork revision…");
+     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token});
+     finishGroupingDiagnostic(trace,"success","OK",{byteCount:storedMotion.package.size});
+     say("Saved Motion reopened. Original artwork unchanged.");return;
+    }
+   }
+   const svg=materialize(source.svg,source.effects),vb=parseViewBox(svg.getAttribute("viewBox"));
    const mode=$("motion-mode").value==="groups"?"groups":"components",atoms=layerAtoms(svg,mode);
    const sourceRefs=logicalReferenceIndex(logicalRegistry(parse(source.svg)));
    const [w,h]=componentExportSize(vb,Number($("motion-edge").value),direct?1000:1500);
@@ -3194,7 +3223,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    zip.add("README.txt","INKLITH Motion Package v1\nmaster.png is the full registered transparent artwork; master.svg and artwork.json are editable source representations. Layers are cropped transparent PNGs. Place at manifest x/y on the artboard, in back-to-front index order. Pivots are suggested centers in artboard pixels. Optional layer SVGs retain full SVG artboard registration. selected-reference.png is the exact render of this range; reassembled.png is the actual layer composite. Inspect manifest comparison before animating. Hidden geometry is not reconstructed. AI origin is not inferred; this is not an AI detector.\n");
    const blob=zip.finish(),packageName=prefix+"-"+start+"-"+end+".zip";
    finishGroupingDiagnostic(trace,"success",comparison.acceptable?"OK":"AMBIGUOUS",{sourceCount:records.length,byteCount:blob.size});
-   if(handoff){say("Sending registered artwork locally to Motion Assist…");try{await handoff.deliver(blob,packageName);say("Artwork opened in Motion Assist. Original artwork unchanged.");return;}catch(e){download(blob,packageName);say(e.message+" A ZIP download was requested instead.");return;}}
+   if(handoff){say("Sending registered artwork locally to Motion Assist…");try{await handoff.deliver(blob,packageName,projectContext);say("Artwork opened in Motion Assist. Original artwork unchanged.");return;}catch(e){download(blob,packageName);say(e.message+" A ZIP download was requested instead.");return;}}
    download(blob,packageName);
    say(records.length+" motion layers exported at "+w+" × "+h+" px. "+(comparison.acceptable?"Recomposition passed existing pixel tolerance.":"Appearance warning: inspect selected-reference and reassembled before use.")+" "+(blob.size/1048576).toFixed(2)+" MB.");
   }catch(e){finishGroupingDiagnostic(trace,"failed","VALIDATION_FAILED");say("Motion package failed: "+e.message);}
@@ -3845,7 +3874,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  bindFile("palette-import-json",async f=>{if(f.size>100000)throw Error("Palette JSON exceeds 100 KB.");const p=JSON.parse(await f.text());if(!Array.isArray(p.colors))throw Error("Expected a colors array.");const colors=paletteText(p.colors.join(", "));$("palette-custom").value=colors.join(", ");if(/^#[0-9a-f]{6}$/i.test(p.base||""))$("ramp-base").value=p.base;const c=p.curve||{};for(const [id,k,mult] of [["curve-stops","stops",1],["curve-shadow","shadow",100],["curve-light","light",100],["ramp-shift","shift",1],["curve-highlight-shift","highlightShift",1],["ramp-chroma","chroma",100],["curve-shape","shape",100],["curve-shadow-chroma","shadowChroma",100],["curve-light-chroma","lightChroma",100]])if(Number.isFinite(c[k]))$(id).value=c[k]*mult;if(Number.isFinite(p.angle))$("curve-angle").value=p.angle;if(["linear","radial"].includes(p.type))$("curve-type").value=p.type;renderCustomPalette();showRamp();status("Palette and compatible curve settings imported.");});
  refreshColorLibrary();
  renderCustomPalette();showRamp();
- installPigmentInventory({panel:document.querySelector('[data-panel="color"]'),getPalette:()=>paletteText($("palette-custom").value),extractArtwork:async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,320);if(JSON.stringify(state)!==JSON.stringify(base))throw Error("Artwork changed during sampling; try again.");return extractPalette(sample.rgba,Number($("palette-count").value));},download,diagnostics:diagnosticCore});
+ installPigmentInventory({panel:document.querySelector('[data-panel="color"]'),getPalette:()=>paletteText($("palette-custom").value),extractArtwork:async()=>{const base=structuredClone(state),sample=await sampleArtwork(base,320);if(JSON.stringify(state)!==JSON.stringify(base))throw Error("Artwork changed during sampling; try again.");return extractPalette(sample.rgba,Number($("palette-count").value));},applySwatch:hex=>{
+  const svg=parse(state.svg),el=lookup(svg,selected);
+  if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
+  el.setAttribute("fill",hex);commit({...state,svg:serial(parse(serial(svg)))},selected);status("Selected vector fill updated from pigment inventory. Other artwork unchanged.");
+ },download,diagnostics:diagnosticCore});
 
  // Local procedural 3D templates; no external assets, client images or AI calls.
 

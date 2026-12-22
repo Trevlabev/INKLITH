@@ -138,6 +138,7 @@ jobs:
           node tests/caliber-convergence.smoke.mjs
           node tests/creative-convergence.smoke.mjs
           node tests/raster-region-discovery.smoke.mjs
+          node tests/semantic-articulation.smoke.mjs
           node tests/beta-moth-convergence.smoke.mjs
           node tests/pigment-inventory.smoke.mjs
           node tests/skin-reference.smoke.mjs

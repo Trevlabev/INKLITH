@@ -36,7 +36,7 @@ try{
  const glb=await grab(page,"#procedural-geometry-glb");assert.equal(glb.subarray(0,4).toString(),"glTF");if(out)await writeFile(out+"/ornament-relief.glb",glb);await capture("ornament-linked-relief");
  // Place this same revised master on a real anatomical leg region and bend.
  await click('.workspaces button[data-workspace="body"]');await at("#native-uv-region-info").filter({hasText:"0/12 tattoos"}).waitFor({state:"attached"});
- await at("#native-uv-region").selectOption("l-calf");await click("#native-uv-capture");await at("#native-uv-list option").nth(1).waitFor({state:"attached"});
+ await at("#native-uv-region").selectOption("l-calf");await click("#native-uv-capture");await at("#native-uv-list option").nth(1).waitFor({state:"attached"});await at("#native-uv-region-info").filter({hasText:"1/12 tattoos"}).waitFor({state:"attached"});
  const atlas=await at("#native-uv-atlas").evaluate(e=>e.toDataURL()),rest=await at("#native-uv-preview").evaluate(e=>e.toDataURL());
  await at("#native-bend").evaluate(e=>{e.value="30";e.dispatchEvent(new Event("change"));});
  assert.notEqual(await at("#native-uv-preview").evaluate(e=>e.toDataURL()),rest);assert.ok(await at("#native-uv-atlas").evaluate(e=>e.toDataURL())===atlas,"Bend must preserve atlas");await capture("knee-articulation");if(out)await writeFile(out+"/atlas-before.png",Buffer.from(atlas.split(",")[1],"base64"));

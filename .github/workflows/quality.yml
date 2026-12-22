@@ -135,6 +135,7 @@ jobs:
           node tests/project-motion-continuity.smoke.mjs
           node tests/project-geometry-continuity.smoke.mjs
           node tests/caliber-tattoo-workflow.smoke.mjs
+          node tests/caliber-convergence.smoke.mjs
           node tests/beta-moth-convergence.smoke.mjs
           node tests/pigment-inventory.smoke.mjs
           node tests/skin-reference.smoke.mjs

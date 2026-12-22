@@ -68,6 +68,9 @@ function focusWorkspace(b){
 const workflowTools=[
  ["Edit semantic objects","Select and edit logical artwork regions","layers","#logical-edit > summary"],
  ["Create structured artwork","Editable local contours and layout JSON","geometry","#structured-layout-json"],
+ ["Create botanical ornament","Local editable botanical contours and semantic components","geometry","#ornament-preview"],
+ ["Plan owned ink palette","Review a distinct inventory-aware palette","color","#pigment-plan-palette"],
+ ["Archive complete studio project","Download artwork, anatomy and saved Motion and geometry","export","#export-studio-archive","archive"],
  ["Build editable 3D geometry","Extrude artwork, procedural shapes and assemblies","geometry","#procedural-geometry > summary"],
  ["Match owned ink","Pigment inventory and color comparison","color","#pigment-inventory > summary"],
  ["Sample client skin","Private reference image for Body Studio","body3d","#client-skin-reference > summary"],

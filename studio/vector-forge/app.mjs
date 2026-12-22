@@ -1,3 +1,6 @@
+import {ornamentDesign} from "./ornament-design.mjs";
+import {createProjectArchive,readProjectArchive,PROJECT_ARCHIVE_LIMIT} from "./project-archive.mjs";
+import {importProjectAttachments} from "./motion-project-store.mjs";
 import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
 import {installSkinReference} from "./skin-reference-ui.mjs";
 import {installPigmentInventory} from "./pigment-ui.mjs";
@@ -16,7 +19,7 @@ import {WORKSPACES,routeFor,stageFor,initialTabs,restoreTabs} from "./workspace-
 import {orderedLayerHits,reconcileSecondaryLayers,localReference,planLayerCopy,remapLocalReference,externalLayerReferences,isDrawingLayerId,layerRowGesture,wholeLayerMoveIndex,layerEditingMode,IDENTITY,multiply,inverse,apply,bounds,corners,transformInParent,gestureMatrix,transformFeedback,transformHandleRadius,svgMatrix,intersects,objectAreaContains,combineObjectSelection,toolbarTransformMatrix,normalizeViewAngle,viewPair,rotatedViewBounds,fitViewportSize,viewGesture,flipMatrix,TOUCH_TAP_TRAVEL,TOUCH_HOLD_MS,TOUCH_REPEAT_MS,touchHistoryHoldAction,touchGestureAction,transformedBounds,preflightCreativeTargets,measureSemanticSources,analyzeSemanticNeighborhood,analyzeSemanticCandidate,measureSemanticFillEvidence,proposeSemanticGroups} from "./transform-tools.mjs";
 import {createCompositionHistory,createCompositionStore,toMillimeters,fromMillimeters} from "./composition-state.mjs";
 import {sculptSpec,sculptOutline,readSculpt,familyLink,familyColors,COLOR_ROLES} from "./sculpt.mjs";
-import {previewElbow,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
+import {previewElbow,previewKnee,parseAnatomyUV,uvDecal,drawUVGuide,REGION_NAMES,anatomyLandmarks,anatomyRegions,regionMesh,uvContains,regionAnchor,pickAnatomyUV,drawNativeDecals,validateNativeLayout,drawSurfaceDecals,validateSurfaceLayout,surfaceTopology,surfaceAnchor,INCH_CM,inchesToModel,modelToInches,decalDimensions,resizeSurfaceDecal,surfaceDecalAt,surfaceScreenPoint,anatomicalFocus,focusCameraAnchor,normalizeTattooRotation,rotationFromDrag,tattooChart,chartToSurface,surfaceToChart,diagnoseWrap,extendedTattooChart} from "./anatomy-uv.mjs";
 import {PACKS,validateCorePack,adaptCoreSample,parseBodyOBJ,decodeMap,downsample64} from "./asset-core-runtime.mjs";
 import {LIMITS,documentBudget,budgetMessage,composeBrief,planGraphicCard,planCardWording,CARD_WORDING_SLOTS,readStructuredLayout,printResolution,darkThickness} from "./quality.mjs";
 import {chromaCurve,harmony,extractPalette,paletteMap,paletteText} from "./color-lab.mjs";
@@ -844,7 +847,18 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg), ids=currentObjectIds();
   if(ids.length!==1)throw Error("Select exactly one vector shape.");
   return precisionOperand(lookup(svg,ids[0]),svg);
- },()=>motionProjectIdentity(structuredClone(state)));
+ },()=>motionProjectIdentity(structuredClone(state)),()=>{
+  const svg=parse(state.svg),ids=new Set(layerSet.size>=2?[...layerSet]:currentObjectIds()),els=regions(svg).filter(el=>ids.has(el.id));
+  if(els.length!==ids.size||els.length<2)throw Error("Select two or more individual closed components.");
+  const refs=logicalReferenceIndex(logicalRegistry(svg)),owners=new Map();
+  for(const el of els){const ref=refs.owner(el.id);if(ref&&!owners.has(ref.object.id))owners.set(ref.object.id,el.id);}
+  return els.map((el,i)=>{
+   let fill=el.getAttribute("fill")||"";if(!/^#[0-9a-f]{6}$/i.test(fill)||state.effects?.[el.id]||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Only editable solid-color components without baked effects are supported.");
+   const ref=refs.owner(el.id);let parentId=null;
+   if(i&&ref){const owner=owners.get(ref.object.id);if(owner!==el.id)parentId=owner;else if(ref.object.parentId)parentId=owners.get(ref.object.parentId)??null;}
+   return {id:el.id,outline:precisionOperand(el,svg),material:[1,3,5].map(j=>parseInt(fill.slice(j,j+2),16)/255).concat(1),parentId};
+  });
+ });
  const diagnosticTTL=300000;
  let diagnosticTimer=null,diagnosticEpoch=0,diagnosticHasCapture=false;
  const diagnosticStatus=text=>{$("diagnostics-status").textContent=text;};
@@ -3177,7 +3191,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
     }
     if(storedMotion){
      say("Resuming saved Motion for this exact artwork revision…");
-     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token});
+     await handoff.deliver(storedMotion.package,storedMotion.name,{identity:projectContext.identity,scene:storedMotion.scene,token:storedMotion.token,sourceProjectId:storedMotion.sourceProjectId??projectContext.identity.projectId});
      finishGroupingDiagnostic(trace,"success","OK",{byteCount:storedMotion.package.size});
      say("Saved Motion reopened. Original artwork unchanged.");return;
     }
@@ -3703,6 +3717,8 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  // Structured layout authoring: compile one reviewed independent draft, no runtime schema.
  if($("structured-layout-preview")){
   const button=$("structured-layout-preview"),msg=s=>{$("structured-layout-status").textContent=s;status(s);};
+  $("ornament-preview").onclick=()=>{try{const design=ornamentDesign({petals:Number($("ornament-petals").value),spread:Number($("ornament-spread").value),ink:$("ornament-ink").value,outer:$("ornament-outer").value,inner:$("ornament-inner").value,accent:$("ornament-accent").value});$("structured-layout-json").value=JSON.stringify(design,null,2);button.click();}catch(e){msg(e.message);}};
+
   button.onclick=()=>{
    if(localBusy||directorBusy||!state)return;
    localBusy=true;button.disabled=true;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
@@ -3878,6 +3894,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse(state.svg),el=lookup(svg,selected);
   if(!el||!["path","rect","circle","ellipse","polygon","polyline"].includes(el.localName)||!/^#[0-9a-f]{3,6}$/i.test(el.getAttribute("fill")||"")||el.closest("defs,mask,clipPath,[mask],[clip-path]")||state.effects?.[selected])throw Error("Select one unprotected, solid-color vector component.");
   el.setAttribute("fill",hex);commit({...state,svg:serial(parse(serial(svg)))},selected);status("Selected vector fill updated from pigment inventory. Other artwork unchanged.");
+ },editablePalette:()=>{
+  const svg=parse(state.svg),ids=[],colors=[];
+  for(const el of regions(svg)){
+   const fill=el.getAttribute("fill");if(!/^#[0-9a-f]{6}$/i.test(fill||"")||el.closest("defs,mask,clipPath,[mask],[clip-path],[data-vf-owner],[display='none'],[visibility='hidden']")||lockChain(el,svg).some(n=>isLayerLocked(n.id))||state.effects?.[el.id])continue;
+   ids.push({id:el.id,fill:fill.toLowerCase()});if(!colors.includes(fill.toLowerCase()))colors.push(fill.toLowerCase());
+  }
+  if(!ids.length)throw Error("No editable solid fills found.");
+  return {source:state,ids,colors};
+ },applyPalettePlan:(base,plan)=>{
+  if(base.source!==state)throw Error("Artwork changed after palette review. Plan it again.");
+  const svg=parse(state.svg),map=new Map(plan.map(r=>[r.target,r.pigment.hex]));
+  for(const row of base.ids){const el=lookup(svg,row.id);if(!el||el.getAttribute("fill").toLowerCase()!==row.fill||lockChain(el,svg).some(n=>isLayerLocked(n.id)))throw Error("Artwork or protection state changed. Plan again.");el.setAttribute("fill",map.get(row.fill));}
+  commit({...state,svg:serial(parse(serial(svg)))},selected);
  },download,diagnostics:diagnosticCore});
 
  // Local procedural 3D templates; no external assets, client images or AI calls.
@@ -4133,18 +4162,19 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  function nativePointer(e){const b=nativeCanvas.getBoundingClientRect();if(!b.width||!b.height)return null;const scale=Math.min(b.width/nativeCanvas.width,b.height/nativeCanvas.height),dw=nativeCanvas.width*scale,dh=nativeCanvas.height*scale;return {x:2*(e.clientX-b.left-(b.width-dw)/2)/dw-1,y:1-2*(e.clientY-b.top-(b.height-dh)/2)/dh,dw,dh};}
  function nativeSetMode(mode){nativeMode=mode;for(const m of ["move","orbit","stretch","rotate","warp","pan"])$("native-mode-"+m).setAttribute("aria-pressed",String(m===mode));nativeCanvas.style.cursor=mode==="orbit"||mode==="pan"?"grab":mode==="stretch"?"nwse-resize":mode==="rotate"||mode==="warp"?"crosshair":"move";$("native-gesture-hint").textContent={move:"Drag a tattoo to move it; tap skin to reposition.",orbit:"Drag to rotate; use two fingers to zoom and pan on touch screens.",stretch:"Drag horizontally or vertically to resize selected tattoo.",rotate:"Drag left or right to rotate the selected tattoo without turning the body.",warp:"Drag visible lattice points on skin, or edit points in the inspector chart.",pan:"Drag to reframe; pinch with two fingers to zoom without moving tattoos."}[mode];if(mode==="warp")$("native-warp-panel").open=true;nativeSchedule();}
  function bendSide(region){return typeof region==="string"&&region.startsWith("r-")?"r":"l";}
+ function bendKind(region){return /-(leg|thigh|calf|foot)$/.test(region)?"knee":"elbow";}
  function resetBend(region){
   const control=$("native-bend"),side=bendSide(region);
   control.value="0";
-  control.disabled=!["arm","forearm","hand","upperarm"].some(part=>region===side+"-"+part)&&region!=="full";
-  $("native-bend-label").textContent=control.disabled?"Elbow preview":(side==="r"?"Right":"Left")+" elbow preview";
+  control.disabled=!["arm","forearm","hand","upperarm","leg","thigh","calf","foot"].some(part=>region===side+"-"+part)&&region!=="full";
+  $("native-bend-label").textContent=control.disabled?"Elbow preview":(side==="r"?"Right":"Left")+" "+bendKind(region)+" preview";
  }
  $("native-bend").onchange=()=>{
   const control=$("native-bend");
   if(!nativeMesh||control.disabled)return;
   if(nativeOrbit||nativeWarpDrag||nativeBusy||compositionRestoring){control.value=String(nativeMesh.bend||0);return;}
   try{
-   const bend=Number(control.value),posed=previewElbow(nativeFull,nativeJoints,bend,nativeBuckets,bendSide(nativeMesh.region));
+   const bend=Number(control.value),posed=(bendKind(nativeMesh.region)==="knee"?previewKnee:previewElbow)(nativeFull,nativeJoints,bend,nativeBuckets,bendSide(nativeMesh.region));
    nativeMesh={...anatomicalFocus(posed,nativeBuckets,nativeMesh.region),bend};
    nativeDraw();
   }catch(e){control.value=String(nativeMesh.bend||0);nativeStatus(e.message);}
@@ -4206,7 +4236,28 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  $("native-uv-save").onclick=()=>{try{if(!nativeMesh)throw Error("Load anatomical mesh first.");const snapshot=compositionSnapshot();download(new Blob([snapshot],{type:"application/json"}),"inklith-surface-layout.json");nativeStatus("Surface placement layout saved locally.");}catch(e){nativeStatus(e.message);}};
  bindFile("native-uv-import",async f=>{if(nativeBusy)return;if(f.size>16500000)throw Error("Layout exceeds 16.5 MB.");nativeBusy=true;const epoch=compositionEpoch,next=[];let adopted=false;try{const data=validateSurfaceLayout(JSON.parse(await f.text()));if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");if(nativePlacements.length&&!confirm("Replace current anatomical tattoo layout?"))return;await nativeLoad();if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");for(const p of data.placements){if(!surfaceAnchor(surfaceTopology(nativeFull),p.u,p.v))throw Error("Saved placement is outside the original anatomical surface.");const im=await imageFromURL(p.image);if(im.width>768||im.height>768)throw Error("Invalid anatomy artwork dimensions.");next.push({...p,image:reducedImage(im)});}if(epoch!==compositionEpoch)throw Error("Project changed during layout import.");nativePlacements.forEach(p=>releaseImage(p.image));nativePlacements=next;adopted=true;nativeActive=null;$("native-uv-region").value=data.region;$("native-uv-skin").value=data.skin;$("native-uv-height").value=(data.bodyHeight/INCH_CM).toFixed(2);nativeDirty=true;nativeSelectRegion();nativeStatus("Surface layout restored.");compositionCommit();}finally{if(!adopted)next.forEach(p=>releaseImage(p.image));nativeBusy=false;}});
  $("export-complete").onclick=async()=>{try{const doc=await documentCapture(structuredClone(state),documentSession);download(new Blob([JSON.stringify(doc)],{type:"application/json"}),doc.artwork.name.replace(/[^a-z0-9_-]+/gi,"-")+".inklith.json");status("Unified project exported: artwork, anatomy and settings.");}catch(e){status("Complete backup failed: "+e.message+" — use artwork and anatomy exports separately.");}};
- bindFile("import-complete",async f=>{if(f.size>MAX_DOCUMENT_BYTES)throw Error("Unified document exceeds 21.5 MB.");const doc=readDocument(JSON.parse(await f.text()),normalized);if(!confirmReplace())return;const next={...doc.artwork,id:uid()};documentSeed=makeDocument(next,{anatomy:doc.anatomy,settings:doc.settings});replace(next);await documentSession.load;status("Unified project restored as a new local project.");});
+ $("export-studio-archive").onclick=async()=>{
+  const button=$("export-studio-archive");button.disabled=true;
+  try{const doc=await documentCapture(structuredClone(state),documentSession),archive=await createProjectArchive(doc);
+   download(archive,doc.artwork.name.replace(/[^a-z0-9_-]+/gi,"-")+".inklith.zip");status("Portable project archive exported: artwork, anatomy, settings and saved Motion/Geometry for this revision.");
+  }catch(e){status(e.message);}finally{button.disabled=false;}
+ };
+ bindFile("import-complete",async f=>{
+  if(/\.zip$/i.test(f.name)||f.type==="application/zip"){
+   if(f.size>PROJECT_ARCHIVE_LIMIT)throw Error("Portable project exceeds 64 MiB.");
+   const priorId=state.id,prior=state,archive=await readProjectArchive(new Uint8Array(await f.arrayBuffer()),normalized);
+   if(state!==prior||state.id!==priorId)throw Error("Artwork changed during archive validation. Retry restore.");
+   if(!confirmReplace())return;
+   const next={...archive.doc.artwork,id:uid()},identity=await motionProjectIdentity(next);
+   if(identity.revision!==archive.identity.revision)throw Error("Copy changed the archived artwork revision.");
+   await importProjectAttachments(identity,archive.motion,archive.studies);
+   if(state!==prior)throw Error("Artwork changed while saving archive attachments. Original project retained; retry restore.");
+   documentSeed=makeDocument(next,{anatomy:archive.doc.anatomy,settings:archive.doc.settings});replace(next);await documentSession.load;
+   status("Portable project restored as a new local project, including its saved studio studies.");return;
+  }
+  if(f.size>MAX_DOCUMENT_BYTES)throw Error("Unified document exceeds 21.5 MB.");
+  const doc=readDocument(JSON.parse(await f.text()),normalized);if(!confirmReplace())return;const next={...doc.artwork,id:uid()};documentSeed=makeDocument(next,{anatomy:doc.anatomy,settings:doc.settings});replace(next);await documentSession.load;status("Unified project restored as a new local project.");
+ });
  for(const id of ["production-units","print-size","print-overlap","print-paper","print-kind","print-mirror","preflight-gap","preflight-stroke","preflight-black","preflight-resolution","preflight-kind","preflight-color","preflight-tolerance","resolution","background","gray","show-effects","native-material","native-detail","asset-material-strength","asset-light-angle","asset-dither-strength",...ASSET_FIELDS])$(id).addEventListener("change",settingsChanged);
  document.addEventListener("keydown",e=>{if($("shape-picker-dialog").open)return;if(e.key==="Escape"&&rasterStroke){cancelRasterStroke();render();return;}if(e.key==="Escape"&&sculptDrag){finishSculptDrag({pointerId:sculptDrag.id},true);return;}if(e.key==="Escape"&&transformDrag){transformDrag=null;render();return;}if(mode==="move"&&!document.body.classList.contains("anatomy-workspace")&&!$("viewport").hidden&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.target?.closest?.("input,textarea,select,[contenteditable=true]")&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown"].includes(e.key)){const live=$("stage").querySelector("svg");try{const items=transformItems(live);if(!items.length)return;e.preventDefault();const step=e.shiftKey?10:1,dx=(e.key==="ArrowRight"?step:e.key==="ArrowLeft"?-step:0),dy=(e.key==="ArrowDown"?step:e.key==="ArrowUp"?-step:0),delta=[1,0,0,1,dx,dy],svg=parse(state.svg);for(const item of items)lookup(svg,item.id).setAttribute("transform",svgMatrix(transformInParent(delta,item.parent,item.local)));commit({...state,svg:serial(parse(serial(svg)))},selected);}catch(err){status(err.message);}return;}if(!(e.ctrlKey||e.metaKey)||e.altKey||e.defaultPrevented||e.target?.closest?.("input,textarea,select,[contenteditable=true]"))return;const key=e.key.toLowerCase();if(key!=="z"&&key!=="y")return;e.preventDefault();const btn=$(key==="y"||e.shiftKey?"redo":"undo");if(!btn.disabled)btn.click();});
  nativeList();nativeSetMode("move");compositionButtons();

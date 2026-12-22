@@ -747,8 +747,8 @@ $("save-project-motion").onclick=async()=>{
  const current=projectMotion,snapshot=serialize(),file=sourcePackage;
  try{
   $("save-project-motion").disabled=true;
-  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename},current.token);
-  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export files for portable backup.";}
+  const token=await writeProjectMotion(current.identity,{package:file,scene:snapshot,name:filename,sourceProjectId:current.sourceProjectId??current.identity.projectId},current.token);
+  if(projectMotion===current){projectMotion={...current,token};saved=snapshot;notice("Motion saved locally with this exact artwork revision.");$("motion-project-status").textContent="Saved with the Illustration project. Open Motion again to resume; export the Studio ZIP from Illustration to carry saved Motion with the project.";}
  }catch(e){notice(e.message,true);$("motion-project-status").textContent="Local save failed. Export the matching ZIP and scene; previous saved data was not removed.";}
  finally{availability();}
 };
@@ -758,8 +758,8 @@ async function receiveProjectMotion(file,context){
   try{
    const bytes=new Uint8Array(await file.arrayBuffer()),zip=readMotionZip(bytes);
    const artwork=JSON.parse(new TextDecoder().decode(zip.read("artwork.json"))),identity=await motionProjectIdentity(artwork);
-   if(projectMotionKey(identity)!==projectMotionKey(context.identity))throw Error("Motion project identity mismatch.");
-   accepted={identity,token:typeof context.token==="string"?context.token:null};
+   projectMotionKey(context.identity);if(identity.revision!==context.identity.revision||identity.projectId!==(context.sourceProjectId??context.identity.projectId))throw Error("Motion project identity mismatch.");
+   accepted={identity:context.identity,sourceProjectId:identity.projectId,token:typeof context.token==="string"?context.token:null};
   }catch(e){notice("Project association could not be verified: "+e.message,true);return false;}
  }
  if(!await loadFile(file,"package"))return false;

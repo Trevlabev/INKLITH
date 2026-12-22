@@ -1,5 +1,5 @@
 import {readProjectGeometry,saveProjectGeometry,projectMotionKey} from "./motion-project-store.mjs";
-import {exampleAssemblyRecipe,assemblyFromOutline} from "./procedural-assembly.mjs";
+import {exampleAssemblyRecipe,assemblyFromOutline,assemblyFromArtwork} from "./procedural-assembly.mjs";
 import {artworkExtrusionRecipe} from "./procedural-geometry-core.mjs";
 // Local-only GLB builder within the existing Shape Construction controls.
 const defaults=Object.freeze({
@@ -30,12 +30,12 @@ function render(canvas,asset){
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);ctx.closePath();ctx.fill();ctx.stroke();
  }
 }
-export function installProceduralGeometry(root,download,diagnostics,sourceOutline,projectIdentity){
+export function installProceduralGeometry(root,download,diagnostics,sourceOutline,projectIdentity,sourceParts){
  const at=id=>root.querySelector("#"+id),family=at("procedural-geometry-family"),controls=at("procedural-geometry-parameters"),color=at("procedural-geometry-color"),build=at("procedural-geometry-build"),cancel=at("procedural-geometry-cancel"),save=at("procedural-geometry-glb"),source=at("procedural-geometry-source"),canvas=at("procedural-geometry-preview"),status=at("procedural-geometry-status");
  const assembly=at("procedural-assembly-controls"),recipeText=at("procedural-assembly-recipe"),loadExample=at("procedural-assembly-example"),singleColor=color.closest("label");
  const poseBox=at("procedural-assembly-pose"),posePart=at("procedural-pose-part"),poseAxis=at("procedural-pose-axis"),poseDegrees=at("procedural-pose-degrees"),posePreview=at("procedural-pose-preview"),poseRest=at("procedural-pose-rest");
  const curveOption=at("procedural-geometry-curve-option"),sampleCurves=at("procedural-geometry-curves");
- const fromOutline=at("procedural-assembly-from-outline"),baseWidth=at("procedural-assembly-base-width"),baseDepth=at("procedural-assembly-base-depth");
+ const fromParts=at("procedural-assembly-from-parts"),fromOutline=at("procedural-assembly-from-outline"),baseWidth=at("procedural-assembly-base-width"),baseDepth=at("procedural-assembly-base-depth");
  let worker=null,result=null,handle=null,validatedText=null,importedProfile=null,studyGeneration=0,studyTimer=null,studyBusy=false,studies=[],studyKey=null;
  const projectSave=at("geometry-save-project"),projectLoad=at("geometry-load-project"),studyList=at("geometry-project-studies"),studyStatus=at("geometry-project-status");
  const studyControls=()=>{projectSave.disabled=studyBusy||!result||!projectIdentity;projectLoad.disabled=studyBusy||!!worker||!studyList.value;};
@@ -52,14 +52,14 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
  root.addEventListener("toggle",()=>{if(root.open)queueStudies();});
  projectSave.onclick=async()=>{
   if(!result||!projectIdentity||studyBusy)return;const snapshot=result;studyBusy=true;studyStatus.textContent="Saving editable study locally…";studyControls();
-  try{const identity=await projectIdentity();if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);await refreshStudies(id);studyStatus.textContent="Editable study saved to this artwork revision. Export source for a portable backup.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
+  try{const identity=await projectIdentity();if(result!==snapshot)throw Error("Geometry changed before save.");const id=await saveProjectGeometry(identity,snapshot.source??snapshot.asset.recipe,snapshot.pose??null);await refreshStudies(id);studyStatus.textContent="Editable study saved to this artwork revision. Export the Studio ZIP to carry this saved study with the project.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
  };
  projectLoad.onclick=async()=>{
   if(studyBusy||!studyList.value)return;const item=studies.find(x=>x.id===studyList.value);if(!item)return;studyBusy=true;studyControls();
   try{if(studyKey!==projectMotionKey(await projectIdentity()))throw Error("Artwork revision changed. Reopen the study from its original artwork.");restoreRecipe(JSON.parse(item.recipe),item.pose);studyStatus.textContent="Rebuilding saved editable study locally.";}catch(e){studyStatus.textContent=e.message;}finally{studyBusy=false;studyControls();}
  };
  const end=(state,code,metrics)=>{if(handle)diagnostics.finish(handle,{status:state,code,metrics});handle=null;};
- const controlsState=()=>{build.disabled=fromOutline.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;studyControls();};
+ const controlsState=()=>{build.disabled=fromOutline.disabled=fromParts.disabled=!!worker;cancel.disabled=!worker;save.disabled=source.disabled=!result;canvas.hidden=!result;poseBox.hidden=validatedText===null;poseBox.disabled=!!worker||validatedText===null;studyControls();};
  const clear=()=>{worker?.terminate();worker=null;end("cancelled","CANCELLED");result=null;controlsState();};
  const invalidate=()=>{clear();status.textContent="Settings changed. Build a new preview.";};
  function setup(){
@@ -80,6 +80,10 @@ export function installProceduralGeometry(root,download,diagnostics,sourceOutlin
   try{draft=assemblyFromOutline(sourceOutline(),{width:baseWidth.valueAsNumber,depth:baseDepth.valueAsNumber});}
   catch(e){status.textContent=e.message;return;}
   recipeText.value=draft;validatedText=null;dispatch({family:"linked-assembly",text:draft});
+ };
+ fromParts.onclick=()=>{
+  try{const draft=assemblyFromArtwork(sourceParts(),{width:baseWidth.valueAsNumber,depth:baseDepth.valueAsNumber,taper:at("procedural-relief-taper").valueAsNumber});recipeText.value=draft;validatedText=null;dispatch({family:"linked-assembly",text:draft});}
+  catch(e){status.textContent=e.message;}
  };
  const changedPose=()=>{if(worker||result?.pose)invalidate();};
  posePart.onchange=poseAxis.onchange=poseDegrees.oninput=changedPose;

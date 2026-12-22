@@ -37,7 +37,8 @@ concurrency:
 jobs:
   quality:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Allow transient apt provisioning latency without cancelling mandatory browser checks.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: studio/vector-forge
@@ -101,14 +102,19 @@ jobs:
       - name: Install browser test runner on supported Ubuntu
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
-          npx playwright install chromium --with-deps
+          # All mandatory Chromium workflows launch the pinned headless shell.
+          npx playwright install --only-shell chromium --with-deps
       - name: Install independent PSD QA decoder
         run: python3 -m venv /tmp/inklith-psd-qa && /tmp/inklith-psd-qa/bin/pip install --disable-pip-version-check psd-tools==1.10.13
       - name: Provision independent video timing decoder (CI only)
         run: |
           if ! command -v ffprobe >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
+            # Playwright dependency provisioning already refreshes package lists.
+            # Retry after a refresh only if the existing lists are unusable.
+            sudo apt-get install -y --no-install-recommends ffmpeg || {
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends ffmpeg
+            }
           fi
           ffprobe -version
       - name: Desktop, phone and tablet browser workflows

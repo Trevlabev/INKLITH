@@ -84,6 +84,7 @@ jobs:
           test -s worker/public/workspace-routes.mjs
           test -s worker/public/surface-warp.mjs
           test -s worker/public/document-model.mjs
+          test -s worker/public/document-assets.mjs
           test -s worker/public/motion-scene.mjs
           test -s worker/public/motion-preview.mjs
           test -s worker/public/motion-assist.html
@@ -158,6 +159,9 @@ jobs:
           node tests/hybrid-browser.smoke.mjs
           node tests/raster-sparse.smoke.mjs
           node tests/print-raster.smoke.mjs
+          node tests/professional-raster.smoke.mjs
+          node tests/professional-creation.smoke.mjs
+          node tests/raster-selection.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs
           node tests/body-touch.smoke.mjs

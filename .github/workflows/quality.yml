@@ -151,7 +151,7 @@ jobs:
           node tests/skin-reference.smoke.mjs --experience
           # Run every experience suite even if a sibling suite fails; retain a failing exit status.
           experience_failure=0
-          for suite in experience-director experience experience-touch experience-body experience-production; do
+          for suite in experience-director experience experience-touch experience-body experience-production brush-layer; do
             node "tests/${suite}.smoke.mjs" || experience_failure=1
           done
           test "$experience_failure" -eq 0

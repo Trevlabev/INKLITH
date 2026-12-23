@@ -162,6 +162,7 @@ jobs:
           node tests/reference-continuity.smoke.mjs
           node tests/professional-raster.smoke.mjs
           node tests/professional-creation.smoke.mjs
+          node tests/tiled-raster.smoke.mjs
           node tests/raster-selection.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs

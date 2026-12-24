@@ -1,3 +1,4 @@
+import {brushTipMask,privateBrushAsset,readPrivateTipPack,makePrivateTipPack,PRIVATE_TIP_LIMIT} from "./brush-tip-author.mjs";
 import {splitRasterSelectionPixels} from "./raster-paint.mjs";
 import {captureEditingHistory,restoreEditingHistory,rememberSelection,recoverSelection} from "./editing-history.mjs";
 import {composeFlash} from "./creative-composer.mjs";
@@ -7,7 +8,7 @@ import {importProjectAttachments} from "./motion-project-store.mjs";
 import {motionProjectIdentity,readProjectMotion} from "./motion-project-store.mjs";
 import {installSkinReference} from "./skin-reference-ui.mjs";
 import {installPigmentInventory} from "./pigment-ui.mjs";
-import {artworkInkRegionMap,inkMapPalette,artworkPigmentCoverage,recolorTattooReferencePixels} from "./pigment-inventory.mjs";
+import {artworkInkRegionMap,inkMapPalette,artworkPigmentCoverage,recolorTattooReferencePixels,artworkInkPlan} from "./pigment-inventory.mjs";
 import {planSemanticColor,applySemanticColorPlan,planSemanticMove,applySemanticMovePlan,readSemanticGradient,planSemanticTransform,applySemanticTransformPlan} from "./semantic-edit.mjs";
 import {installProceduralGeometry} from "./procedural-geometry-ui.mjs";
 import {createDiagnosticCore} from "./diagnostic-core.mjs";
@@ -80,7 +81,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  const serial=svg=>serializer.serializeToString(svg);
  const regions=svg=>Array.from(svg.querySelectorAll(shapes)).filter(el=>!el.closest("defs,clipPath,mask,pattern"));
  const lookup=(svg,id)=>id?Array.from(svg.querySelectorAll("[id]")).find(el=>el.id===id):null;
- const label=el=>el.getAttribute("data-vf-label")||`${el.localName} · ${el.id.slice(-8)}`;
+ const label=el=>{const authored=el.getAttribute("data-vf-label");if(authored)return authored;const id=el.id||"";if(/^[A-Za-z][A-Za-z0-9 _-]{2,65}$/.test(id)&&!/^vf-|^i[0-9]+[-_]|^soi-|^path[0-9]+$|^rect[0-9]+$/i.test(id)&&/[a-zA-Z]{3}/.test(id))return id.replace(/[-_]+/g," ").replace(/^./,c=>c.toUpperCase());const type=({path:"Stroke",rect:"Rectangle",circle:"Circle",ellipse:"Ellipse",polygon:"Shape",polyline:"Line",line:"Line",g:"Group",image:"Image"})[el.localName]||"Artwork element";let n=1;for(let prior=el.previousElementSibling;prior;prior=prior.previousElementSibling)if(prior.localName===el.localName)n++;return type+" "+n;};
  const isTiledMask=el=>el?.localName==="g"&&el.getAttribute("data-vf-raster")==="tile-mask";
  const isTiledRaster=el=>el?.localName==="g"&&["tile-layer","tile-mask"].includes(el.getAttribute("data-vf-raster"));
  const isRasterPaint=el=>isTiledRaster(el)&&!isTiledMask(el)||el?.localName==="image"&&el.getAttribute("data-vf-raster")==="paint";
@@ -1466,7 +1467,9 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   $("zoom-value").textContent=Math.round(z*100)+"%";
   const {width:w,height:h}=fitted,size=rotatedViewBounds(w,h,viewRotation),paper=$("paper"),frame=$("paper-frame");frame.style.width=size.width+"px";frame.style.height=size.height+"px";paper.style.width=w+"px";paper.style.height=h+"px";paper.style.transform="translate(-50%,-50%) rotate("+viewRotation+"deg)";$("rotation-value").textContent=Math.round(viewRotation)+"°";drawTransforms();
  }
+ let printReviewArtwork=null;
  function render(){
+  if(printReviewArtwork&&printReviewArtwork!==state){$("print-review-canvas").hidden=true;printReviewArtwork=null;}
   cancelRasterStroke();cancelBrush();try{const svg=$("show-effects").checked&&!["move","nodes"].includes(mode)?materialize(state.svg,state.effects):renderLayerClips(parse(state.svg));const el=lookup(svg,selected);if(el)el.classList.add("vf-selected");$("stage").replaceChildren(svg);refreshControls();fit();drawNodes();renderRasterLayers();drawRasterSymmetryGuide();drawRasterSelectionGuide();drawSculptHandles();syncObjectSelection();pigmentUI?.invalidateArtworkIfStale?.();}catch(e){status("Render error: "+e.message);}
  }
  function persistWorkingSelection(){try{if(state)rememberSelection(localStorage,state.id,selected,[...layerSet]);}catch{}}
@@ -2736,7 +2739,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  for(const id of ["ai-prompt","ai-finish","ai-construction-profile","ai-exaggeration","ai-black-emphasis","ai-detail-density","ai-plan-text"])$(id).addEventListener("input",invalidateDirectorPlan);
  $("ai-plan-choice").onchange=()=>{const choice=generatedPlanChoices[Number($("ai-plan-choice").value)];if($("ai-plan-choice").value!==""&&choice){$("ai-plan-text").value=choice.text;invalidateDirectorPlan();$("ai-plan-status").textContent="Alternative selected. Review and approve this single approach.";}};
  $("ai-plan-approve").onclick=()=>{try{const brief=$("ai-prompt").value.trim(),plan=$("ai-plan-text").value.trim();approvedPlanPrompt(brief,plan);approvedDirectorPlan={key:directorPlanKey(),text:plan};$("ai-plan-status").textContent="Plan approved for this brief. Generate proposal when ready.";}catch(e){$("ai-plan-status").textContent=e.message;}};
- $("ai-plan-request").onclick=async()=>{
+ $("ai-plan-request").onclick=async()=>{if(document.body.classList.contains("experience")&&document.body.dataset.directorUnavailable==="true")return aiMessage("Private generation unavailable. No paid request sent.");
   if($("ai-workflow").value!=="advanced"||$("ai-mode").value!=="create")return;
   const brief=$("ai-prompt").value.trim();if(!brief)return aiMessage("Describe the requested design first.");
   const key=directorPlanKey();let prompt;
@@ -2766,7 +2769,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
   const svg=parse('<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+vb.join(" ")+'"/>'),layer=rasterImage(uid(),vb,href);layer.setAttribute("data-vf-label","AI image-native artwork");svg.append(layer);
   return {master:{...base,name:treatmentName(base,"Image-native"),svg:serial(parse(serial(svg))),effects:{}},dimensions:actual.width+" × "+actual.height};
  }
- $("ai-submit").onclick=async()=>{
+ $("ai-submit").onclick=async()=>{if(document.body.classList.contains("experience")&&document.body.dataset.directorUnavailable==="true")return aiMessage("Private generation unavailable. No paid request sent; use local artwork tools or check service status.");
   if(directorBusy)return;
   const task=$("ai-mode").value,prompt=$("ai-prompt").value.trim();if(!prompt)return aiMessage("Describe the requested design or revision.");
   if(!state)return aiMessage("Project is still loading. Try again once the artwork appears.");
@@ -3283,7 +3286,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
 
 
- $("ai-refine").onclick=async()=>{
+ $("ai-refine").onclick=async()=>{if(document.body.classList.contains("experience")&&document.body.dataset.directorUnavailable==="true")return aiMessage("Private generation unavailable. No paid request sent.");
   if(!aiCandidate||JSON.stringify(state)!==aiBase){clearAI();return aiMessage("Candidate is stale. Request a fresh proposal.");}
   const originalKey=aiBase,base=structuredClone(aiMaster||aiCandidate),oldSummary=$("ai-summary").textContent,scope=aiScope,requestSelected=scope||"";
   const stage=$("ai-construction-pass").value;const task=$("ai-refine-mode").value;if(stage&&(task!=="edit"||scope||!Object.hasOwn(CONSTRUCTION_STAGES,stage)||stage==="structure"))return aiMessage("Choose an unrestricted vector refinement before running a construction pass. No paid request sent.");if(task==="reconstruct"&&scope)return aiMessage("Protected-region candidates cannot be rebuilt. Request an unrestricted proposal first. No paid request sent.");
@@ -3594,11 +3597,11 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
 
  // Device-local, license-gated asset library. Runtime payloads are deliberately compact
  // derivatives; original archives, HDRIs and unverified research stay on the PC.
- let runtimeAssets=[],localAssets=[],sharedAssets=[],builtInAssets=[],sharedAssetRevision=0,assetDBPromise=null,assetPreviewURL=null,assetSyncBusy=false;
+ let runtimeAssets=[],localAssets=[],privateTips=[],sharedAssets=[],builtInAssets=[],sharedAssetRevision=0,assetDBPromise=null,assetPreviewURL=null,assetSyncBusy=false;
  function assetById(id){return runtimeAssets.find(a=>a.id===id)||null;}
  const assetStatus=s=>{if($("asset-status"))$("asset-status").textContent=s;status(s);};
  function assetDB(){if(!assetDBPromise)assetDBPromise=new Promise((resolve,reject)=>{const req=indexedDB.open("greenKappaVectorForge-assets-v1",1);req.onupgradeneeded=()=>req.result.createObjectStore("packs");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});return assetDBPromise;}
- async function assetStore(write,value){const database=await assetDB();return new Promise((resolve,reject)=>{const tx=database.transaction("packs",write?"readwrite":"readonly"),store=tx.objectStore("packs"),req=write?store.put(value,"active"):store.get("active");tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error("Asset storage aborted."));});}
+ async function assetStore(write,value,key="active"){const database=await assetDB();return new Promise((resolve,reject)=>{const tx=database.transaction("packs",write?"readwrite":"readonly"),store=tx.objectStore("packs"),req=write?store.put(value,key):store.get(key);tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||Error("Asset storage aborted."));});}
  function fillAssetSelect(id,kind,none){
   const el=$(id);if(!el)return;const old=el.value;el.replaceChildren(new Option(none,""),...runtimeAssets.filter(a=>a.kind===kind).map(a=>new Option(a.name,a.id)));selectAssetReference(id,old);
  }
@@ -3672,7 +3675,7 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
  }
  function makeAssetPack(assets){return {format:"vector-forge-assets",version:1,assets};}
  function mergeAssets(...lists){const merged=new Map();for(const list of lists)for(const a of list)merged.set(a.kind+":"+a.sha256,a);const ids=new Set();return [...merged.values()].map(a=>{let id=a.id;if(ids.has(id))id=a.kind+"-"+a.sha256;if(ids.has(id))throw Error("Asset identity collision.");ids.add(id);return id===a.id?a:{...a,id};});}
- function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets,coreRuntimeAssets);refreshAssetControls();}
+ function combineAssetLibraries(){runtimeAssets=mergeAssets(localAssets,sharedAssets,builtInAssets,coreRuntimeAssets,privateTips);refreshAssetControls();}
  async function readAssetFile(file,limit){if(file.size>limit)throw Error("Asset pack exceeds the selected library size limit.");const assets=validateAssetPack(JSON.parse((await file.text()).replace(/^\uFEFF/,"")));for(const a of assets)if(a.kind==="fixture")parse(a.svg,true);return assets;}
  async function syncSharedAssets(strict=false){
   if(assetSyncBusy){if(strict)throw Error("Shared assets are already refreshing. Try again.");return;}
@@ -3699,7 +3702,22 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    coreRuntimeAssets=mergeAssets(coreRuntimeAssets,converted);combineAssetLibraries();if(stateField)stateField.textContent=converted.length+" original Core brush tips · experimental alpha-mask presets.";
   }catch(e){if(stateField)stateField.textContent="Core brush tips unavailable: "+e.message+"; built-in and imported brushes remain usable.";}
  }
- async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);combineAssetLibraries();}catch(e){assetStatus("Local assets unavailable: "+e.message);}await Promise.all([loadBuiltInAssets(),syncSharedAssets(false),loadCoreBrushLibrary()]);}
+ let privateTipSource=null,privateTipDraft=null,privateTipBusy=false,privateTipWritable=false;
+ function privateTipStatus(message){$("private-tip-status").textContent=message;status(message);}
+ function renderPrivateTips(){const pick=$("private-tip-list"),prior=pick.value;pick.replaceChildren(new Option("Choose my tip",""),...privateTips.map(a=>new Option(a.name,a.id)));pick.value=privateTips.some(a=>a.id===prior)?prior:"";$("private-tip-remove").disabled=!pick.value;$("private-tip-export").disabled=!privateTips.length;}
+ function previewPrivateTip(){privateTipDraft=null;$("private-tip-save").disabled=true;const view=$("private-tip-preview"),ctx=view.getContext("2d");ctx.clearRect(0,0,64,64);if(!privateTipSource)return;try{const {pixels,w,h}=privateTipSource;privateTipDraft=brushTipMask(pixels,w,h,$("private-tip-mode").value,$("private-tip-invert").checked);const im=ctx.createImageData(64,64);for(let i=0;i<4096;i++){im.data[i*4]=30;im.data[i*4+1]=37;im.data[i*4+2]=42;im.data[i*4+3]=privateTipDraft.values[i];}ctx.putImageData(im,0,0);$("private-tip-save").disabled=false;privateTipStatus("64 × 64 editable alpha stamp preview. Name and save to My tips.");}catch(e){privateTipStatus(e.message);}}
+ function samplePrivateTip(image){const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;if(!iw||!ih||iw*ih>16000000)throw Error("Use source images up to 16 megapixels.");const scale=Math.min(1,768/Math.max(iw,ih)),w=Math.max(1,Math.round(iw*scale)),h=Math.max(1,Math.round(ih*scale)),c=document.createElement("canvas");c.width=w;c.height=h;try{const ctx=c.getContext("2d",{willReadFrequently:true});ctx.drawImage(image,0,0,w,h);privateTipSource={pixels:ctx.getImageData(0,0,w,h).data,w,h};previewPrivateTip();}finally{c.width=c.height=1;}}
+ bindFile("private-tip-image",async f=>{if(!["image/png","image/jpeg","image/webp"].includes(f.type)||f.size>8000000)throw Error("Choose a local PNG, JPEG or WebP up to 8 MB.");const url=URL.createObjectURL(f);try{samplePrivateTip(await imageFromURL(url));if(!$("private-tip-name").value)$("private-tip-name").value=f.name.replace(/\.[^.]+$/,"").slice(0,64);}finally{URL.revokeObjectURL(url);}});
+ $("private-tip-artwork").onclick=async()=>{try{const svg=materialize(state.svg,state.effects),vb=parseViewBox(svg.getAttribute("viewBox")),scale=768/Math.max(vb[2],vb[3]);svg.setAttribute("width",Math.max(1,Math.round(vb[2]*scale)));svg.setAttribute("height",Math.max(1,Math.round(vb[3]*scale)));const url=URL.createObjectURL(new Blob([serial(svg)],{type:"image/svg+xml"}));try{samplePrivateTip(await imageFromURL(url));if(!$("private-tip-name").value)$("private-tip-name").value=state.name.slice(0,64);}finally{URL.revokeObjectURL(url);}}catch(e){privateTipStatus(e.message);}};
+ for(const id of ["private-tip-mode","private-tip-invert"])$(id).onchange=previewPrivateTip;
+ async function savePrivateTips(next){if(!privateTipWritable)throw Error("Private brush storage not verified; existing records protected. Reload and retry.");const pack=makePrivateTipPack(next);const verified=readPrivateTipPack(pack);await assetStore(true,pack,"private-tips");privateTips=verified;combineAssetLibraries();renderPrivateTips();}
+ function selectPrivateTip(id){const pick=$("asset-pen-tip");pick.value=id;pick.dispatchEvent(new Event("change",{bubbles:true}));settingsChanged();$("private-tip-list").value=id;$("private-tip-remove").disabled=false;}
+ $("private-tip-save").onclick=async()=>{if(privateTipBusy||!privateTipDraft)return;privateTipBusy=true;try{const name=$("private-tip-name").value,draft=privateTipDraft,hash=await coreHash(JSON.stringify(draft.values)),asset=privateBrushAsset(name,draft.values,hash),next=privateTips.filter(a=>a.id!==asset.id);if(next.length>=PRIVATE_TIP_LIMIT)throw Error("Private tip limit reached. Export and remove a tip first.");await savePrivateTips([...next,asset]);selectPrivateTip(asset.id);privateTipSource=privateTipDraft=null;$("private-tip-save").disabled=true;privateTipStatus("Saved and selected "+asset.name+" locally. Source image discarded.");}catch(e){privateTipStatus(e.message);}finally{privateTipBusy=false;}};
+ $("private-tip-list").onchange=()=>{const id=$("private-tip-list").value;if(id)selectPrivateTip(id);else $("private-tip-remove").disabled=true;};
+ $("private-tip-remove").onclick=async()=>{if(privateTipBusy)return;privateTipBusy=true;try{const id=$("private-tip-list").value;if(!id)return;await savePrivateTips(privateTips.filter(a=>a.id!==id));if($("asset-pen-tip").value===id){$("asset-pen-tip").value="";$("asset-pen-tip").dispatchEvent(new Event("change",{bubbles:true}));}privateTipStatus("Private tip removed; existing painted artwork is unchanged.");}catch(e){privateTipStatus(e.message);}finally{privateTipBusy=false;}};
+ $("private-tip-export").onclick=()=>download(new Blob([JSON.stringify(makePrivateTipPack(privateTips))],{type:"application/json"}),"INKLITH-my-brush-tips.json");
+ bindFile("private-tip-import",async f=>{if(privateTipBusy)throw Error("Private brush library is busy.");privateTipBusy=true;try{if(f.size>1000000)throw Error("Private tip pack exceeds 1 MB.");const items=readPrivateTipPack(JSON.parse(await f.text()));for(const a of items)if(await coreHash(JSON.stringify(a.values))!==a.sha256)throw Error("Private tip digest mismatch.");const next=[...new Map([...privateTips,...items].map(a=>[a.id,a])).values()];await savePrivateTips(next);privateTipStatus(items.length+" private tips restored locally; original images not included.");}finally{privateTipBusy=false;}});
+ async function loadAssets(){if(!$("asset-import"))return;try{const raw=await assetStore(false);if(raw)localAssets=validateAssetPack(raw);}catch(e){assetStatus("Local assets unavailable: "+e.message);}try{const privateRaw=await assetStore(false,null,"private-tips");if(privateRaw){const checked=readPrivateTipPack(privateRaw);for(const a of checked)if(await coreHash(JSON.stringify(a.values))!==a.sha256)throw Error("Private tip digest mismatch.");privateTips=checked;}privateTipWritable=true;}catch(e){privateTipStatus("Private tip storage unavailable: "+e.message+"; existing records protected.");}combineAssetLibraries();renderPrivateTips();await Promise.all([loadBuiltInAssets(),syncSharedAssets(false),loadCoreBrushLibrary()]);}
 
  function syncBrandNetwork(){const notice=document.querySelector(".ik-offline");if(notice)notice.hidden=navigator.onLine!==false;}window.addEventListener("online",syncBrandNetwork);window.addEventListener("offline",syncBrandNetwork);syncBrandNetwork();
  async function init(){state=fresh(sample,"Three-signal construction sample");const initialId=state.id;try{const draft=await store("readonly",s=>s.get("__draft"));if(draft&&state.id===initialId){if(draft.assetBacked){const recovered=await readLocalDocument(await db(),draft.draftId);if(!recovered)throw Error("Saved raster document is missing; recovery protected.");if(state.id===initialId){documentSeed=readDocument(recovered,normalized);state=documentSeed.artwork;}}else state=normalized({...draft,id:draft.draftId});}}catch(e){status("Browser storage unavailable. Export files to preserve work.");}if(!documentSession||documentSession.id!==state.id){beginDocumentSession();if(state.id!==initialId)nativeProjectChanged();}render();resumeWorkingSelection();const opened=state;await documentSession.load.catch(()=>{});try{const record=await readLocalEditing(await db(),opened);if(state===opened&&!history.length&&!future.length){const saved=restoreEditingHistory(record,opened,normalized);if(saved){history=saved.history;future=saved.future;refreshControls();}}}catch{}await library();await loadAssets();}
@@ -3734,25 +3752,26 @@ let activeCoreSurface=null,coreRuntimeAssets=[],coreContour=null,corePressure=nu
    if(["black","gray","tones","color-mask"].includes(kind)){const ctx=c.getContext("2d"),im=ctx.getImageData(0,0,w,h);im.data.set(kind==="color-mask"?colorMask(im.data,$("preflight-color").value,Number($("preflight-tolerance").value)):referencePixels(im.data,kind,blackThreshold()));ctx.putImageData(im,0,0);}
    return c;
   }
-  $("print-pdf").onclick=async()=>{
-   let source,tile;const btn=$("print-pdf");btn.disabled=true;
-   try{
-    const base=structuredClone(state),{s,l}=printPlan(),kind=$("print-kind").value,mirror=$("print-mirror").checked;
-    const {edge}=printResolution(Math.max(s.width,s.height));
-    output("print-status","Preparing "+l.tiles.length+" page(s) locally…");
+  async function buildPrintBytes(base,s,l,kind,mirror){let source,tile;const {edge}=printResolution(Math.max(s.width,s.height));try{
     source=await sourceCanvas(base,kind,edge);const images=[];
-    for(const t of l.tiles){
-     const w=Math.max(1,Math.round(t.w/s.width*source.width)),h=Math.max(1,Math.round(t.h/s.height*source.height));tile=makeCanvas(w,h);
-     const ctx=tile.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
-     const sx=(mirror?s.width-t.x-t.w:t.x)/s.width*source.width,sy=t.y/s.height*source.height;
-     if(mirror){ctx.translate(w,0);ctx.scale(-1,1);}
-     ctx.drawImage(source,sx,sy,t.w/s.width*source.width,t.h/s.height*source.height,0,0,w,h);
-     const blob=await toBlob(tile,"image/jpeg",.96);images.push({w,h,bytes:new Uint8Array(await blob.arrayBuffer())});release(tile);tile=null;
-    }
-    const bytes=makePrintPDF(l,images,mirror);download(new Blob([bytes],{type:"application/pdf"}),fileName("pdf"));
-    output("print-status","PDF exported · "+l.tiles.length+" pages · approx. "+Math.round(edge/Math.max(s.width,s.height)*25.4)+" ppi · verify the 50 mm calibration bar after printing.");
-   }catch(e){output("print-status","Print preparation failed: "+e.message);}finally{release(source);release(tile);btn.disabled=false;}
-  };
+    for(const t of l.tiles){const w=Math.max(1,Math.round(t.w/s.width*source.width)),h=Math.max(1,Math.round(t.h/s.height*source.height));tile=makeCanvas(w,h);const ctx=tile.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);const sx=(mirror?s.width-t.x-t.w:t.x)/s.width*source.width,sy=t.y/s.height*source.height;if(mirror){ctx.translate(w,0);ctx.scale(-1,1);}ctx.drawImage(source,sx,sy,t.w/s.width*source.width,t.h/s.height*source.height,0,0,w,h);const blob=await toBlob(tile,"image/jpeg",.96);images.push({w,h,bytes:new Uint8Array(await blob.arrayBuffer())});release(tile);tile=null;}
+    return {bytes:makePrintPDF(l,images,mirror),edge};
+   }finally{release(source);release(tile);}}
+  $("print-pdf").onclick=async()=>{const btn=$("print-pdf");btn.disabled=true;try{const base=structuredClone(state),{s,l}=printPlan(),settings=JSON.stringify([readProductionSettings(),readLineSettings()]),kind=$("print-kind").value,mirror=$("print-mirror").checked;output("print-status","Preparing "+l.tiles.length+" page(s) locally…");const {bytes,edge}=await buildPrintBytes(base,s,l,kind,mirror);if(JSON.stringify(state)!==JSON.stringify(base)||settings!==JSON.stringify([readProductionSettings(),readLineSettings()]))throw Error("Artwork or print settings changed. Retry export.");download(new Blob([bytes],{type:"application/pdf"}),fileName("pdf"));output("print-status","PDF exported · "+l.tiles.length+" pages · approx. "+Math.round(edge/Math.max(s.width,s.height)*25.4)+" ppi · verify the 50 mm calibration bar after printing.");}catch(e){output("print-status","Print preparation failed: "+e.message);}finally{btn.disabled=false;}};
+  $("print-review").onclick=async()=>{const b=$("print-review"),preview=$("print-review-canvas");b.disabled=true;let source;try{const base=structuredClone(state),settings=JSON.stringify([readProductionSettings(),readLineSettings()]),{s,l}=printPlan(),kind=$("print-kind").value,mirror=$("print-mirror").checked;source=await sourceCanvas(base,kind,640);if(JSON.stringify(state)!==JSON.stringify(base)||settings!==JSON.stringify([readProductionSettings(),readLineSettings()]))throw Error("Artwork or print settings changed. Retry preview.");preview.width=source.width;preview.height=source.height;const ctx=preview.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,preview.width,preview.height);if(mirror){ctx.translate(preview.width,0);ctx.scale(-1,1);}ctx.drawImage(source,0,0);preview.hidden=false;printReviewArtwork=state;output("print-status","Screen review · "+physicalText(s.width)+" × "+physicalText(s.height)+" · "+l.tiles.length+" page(s) · "+(mirror?"mirrored":"not mirrored")+". Actual PDF uses bounded print resolution and calibration marks.");}catch(e){preview.hidden=true;output("print-status",e.message);}finally{release(source);b.disabled=false;}};
+  for(const id of ["print-kind","print-mirror","print-size","print-paper","print-overlap","preflight-black","production-units"])$(id).addEventListener("change",()=>{$("print-review-canvas").hidden=true;});
+  $("print-packet").onclick=async()=>{const b=$("print-packet");b.disabled=true;let source;try{
+    const base=structuredClone(state),settings=JSON.stringify(readProductionSettings()),{s,l}=printPlan(),mirror=$("print-mirror").checked,includeProject=$("print-packet-project").checked,catalog=pigmentUI.catalogSnapshot(),projectInk=pigmentUI.readProject(),paletteCount=Number($("palette-count").value),dark=blackThreshold();if(!catalog.length)throw Error("Pigment catalog not loaded. Wait for Ink & Color to initialize.");
+    const guard=()=>{if(JSON.stringify(state)!==JSON.stringify(base)||settings!==JSON.stringify(readProductionSettings())||JSON.stringify(projectInk)!==JSON.stringify(pigmentUI.readProject())||JSON.stringify(catalog)!==JSON.stringify(pigmentUI.catalogSnapshot())||paletteCount!==Number($("palette-count").value))throw Error("Artwork, print or ink settings changed. Retry packet; nothing was exported.");};
+    output("print-status","Preparing tattoo production packet locally…");
+    const zip=createMotionZip(),stencil=await buildPrintBytes(base,s,l,"black",mirror);guard();zip.add("01-native-dark-stencil.pdf",stencil.bytes);
+    source=await sourceCanvas(base,"color",stencil.edge);const color=await toBlob(source);zip.add("02-color-reference.png",new Uint8Array(await color.arrayBuffer()));release(source);source=null;
+    const sample=await sampleArtwork(base,320),palette=inkMapPalette(sample.rgba,paletteCount),coverage=artworkInkRegionMap(sample.rgba,sample.w,sample.h,palette).coverage,plan=artworkInkPlan(coverage,catalog),safe=v=>{let t=String(v??"");if(/^[=+@-]/.test(t))t="'"+t;return '"'+t.replaceAll('"','""')+'"';};
+    const rows=[["Target HEX","Visible sample % (not ink amount)","Nearest owned ink","Owned HEX","Nearest catalog ink","Catalog HEX"],...plan.map(r=>[r.target,(r.fraction*100).toFixed(2),r.owned?[r.owned.brand,r.owned.name].join(" / "):"No owned match",r.owned?.hex,r.catalog?[r.catalog.brand,r.catalog.name].join(" / "):"",r.catalog?.hex])];zip.add("03-ink-reference-plan.csv",rows.map(r=>r.map(safe).join(",")).join("\r\n"));zip.add("04-editable-artwork.json",JSON.stringify(base));zip.add("05-reviewed-ink-plan.json",JSON.stringify(projectInk,null,2));
+    if(includeProject){const doc=await documentCapture(base,documentSession),archive=await createProjectArchive(doc);zip.add("06-private-editable-studio-project.inklith.zip",new Uint8Array(await archive.arrayBuffer()));}
+    guard();zip.add("README.txt",["INKLITH — private tattoo production packet",base.name,"Artboard "+s.width.toFixed(2)+" × "+s.height.toFixed(2)+" mm; "+l.tiles.length+" stencil page(s).","Stencil: actual native-resolution dark coverage, threshold "+dark+", "+(mirror?"mirrored":"not mirrored")+". Print at 100% and verify 50 mm calibration bar; artist review required.","Color reference is original rendered artwork, not mirrored or modified. Ink references are perceptual digital comparisons, not physical pigment measurements, amounts, recipes, healed outcomes or medical advice.","Editable source and reviewed ink pins included. "+(includeProject?"Private complete project was explicitly included; it may contain locally retained reference assets. Keep private.":"No complete project, anatomy or retained reference images included; export editable studio project separately when needed."),"No files sent or uploaded."].join("\n"));
+    const blob=zip.finish();download(blob,fileName("tattoo-production.zip"));output("print-status","Tattoo packet exported · native stencil PDF, color reference, ink plan and editable source"+(includeProject?", complete private studio project":"")+". Original unchanged.");
+   }catch(e){output("print-status","Tattoo packet not exported: "+e.message);}finally{release(source);b.disabled=false;}};
 
   function explicitStrokeStats(base,scale,minimum){
    const svg=parse(base.svg),host=document.createElement("div");host.style.cssText="position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none";host.append(svg);document.body.append(host);

@@ -180,8 +180,11 @@ jobs:
           node tests/folder-motion-handoff.smoke.mjs
           node tests/authored-geometry.smoke.mjs
           node tests/creative-koi.smoke.mjs
+          node tests/creative-floral.smoke.mjs
           node tests/raster-selection.smoke.mjs
           node tests/pixel-lift.smoke.mjs
+          node tests/brush-tip-author.smoke.mjs
+          node tests/professional-shell.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs
           node tests/body-touch.smoke.mjs

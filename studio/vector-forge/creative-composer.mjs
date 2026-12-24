@@ -8,8 +8,8 @@ const palettes={
 };
 const round=x=>Math.round(x*1000)/1000;
 export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
- if(!["moth","vessel","mask","orchid","koi"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
- const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study"};
+ if(!["moth","vessel","mask","orchid","koi","chrysanthemum"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
+ const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study",chrysanthemum:"Ornamental chrysanthemum"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
   const x=Math.min(...points.map(p=>p[0]))-.02,y=Math.min(...points.map(p=>p[1]))-.02,w=Math.max(...points.map(p=>p[0]))-x+.02,h=Math.max(...points.map(p=>p[1]))-y+.02;
@@ -90,6 +90,27 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   for(const [side,sign] of [["left",-1],["right",1]]){const t=.11,r=radius(t),eye=pt(t,sign*r*.55);ellipse(side+"-eye","body",side+" eye",eye[0],eye[1],5.7,6.7,paper,1.5);ellipse(side+"-iris",side+"-eye",side+" iris",eye[0],eye[1],3,3.5,ink,0);const g=.19,gr=radius(g);shape(side+"-gill","body",side+" gill arc",[M(pt(g,sign*gr*.68,-9)),C(pt(g,sign*gr*.83,0),pt(g,sign*gr*.78,10),pt(g,sign*gr*.57,16)),C(pt(g,sign*gr*.70,7),pt(g,sign*gr*.69,0),pt(g,sign*gr*.68,-9))],ink,0);}
   shape("mouth-line","body","Rounded mouth",[M(pt(.032,-9)),C(pt(.018,-4),pt(.018,4),pt(.032,9)),C(pt(.029,4),pt(.029,-4),pt(.032,-9))],ink,0);
   const shine=Array.from({length:8},(_,i)=>.14+i*.07);shape("spine-highlight","body","Spine highlight",smooth([...shine.map(t=>pt(t,radius(t)*.06)),...shine.slice().reverse().map(t=>pt(t,radius(t)*.15))]),paper,0);
+ }else if(subject==="chrysanthemum"){
+  // Hand-authored floral construction: three overlapping petal whorls,
+  // curved tapered folds, asymmetric foliage and a continuous stem.
+  const cx=244+17*(variation-.5),cy=187-12*(variation-.5),turn=-.23+.46*variation;
+  shape("flower-stem",null,"Curving floral stem",[["M",cx-9,cy+62],["C",cx-34,298,176,375,190,449],["L",203,449],["C",186,370,cx-18,300,cx+7,cy+60]],green,2.5);
+  const leaves=[
+   ["left lower leaf",["M",195,397],["C",159,341,89,352,54,390],["C",70,385,78,403,98,395],["C",111,411,129,404,141,415],["C",163,414,181,411,195,397]],
+   ["right lower leaf",["M",203,402],["C",258,337,346,351,391,402],["C",373,395,363,409,346,404],["C",330,421,308,411,294,423],["C",261,431,229,414,203,402]],
+   ["left upper leaf",["M",218,345],["C",188,290,119,280,75,311],["C",97,302,108,321,128,313],["C",145,328,163,319,178,344],["C",191,353,205,352,218,345]],
+   ["right upper leaf",["M",225,338],["C",267,285,324,276,380,308],["C",359,308,352,326,334,320],["C",316,343,297,329,278,351],["C",259,356,241,348,225,338]]
+  ];
+  for(const [i,l] of leaves.entries()){const key="flower-leaf-"+i;shape(key,"flower-stem",l[0],l.slice(1),green,3);const a=l[1].slice(1),b=l[2].slice(-2),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;shape(key+"-vein",key,l[0]+" central vein",[["M",a[0],a[1]],["Q",mx,my-8,b[0]+(a[0]-b[0])*.12,b[1]],["Q",mx,my+1,a[0],a[1]]],paper,.4);}
+  const rings=[{n:12,inner:16,length:147,wide:37,offset:0,fill:main,stroke:2.7},{n:9,inner:11,length:105,wide:29,offset:.27,fill:main,stroke:2.0},{n:7,inner:7,length:68,wide:19,offset:-.12,fill:gold,stroke:1.55}];
+  for(const [ring,def] of rings.entries()){
+   for(let i=0;i<def.n;i++){const angle=2*Math.PI*i/def.n+turn+def.offset+.035*Math.sin(i*2.3+variation*3),c=Math.cos(angle),d=Math.sin(angle),len=def.length*(1+.075*Math.sin(i*1.36+variation*2)),w=def.wide*(1+.13*Math.cos(i*1.7+variation)),curl=(ring===0?36:ring===1?29:19)+10*Math.sin(i*.83+ring*.5+variation*2),base=def.inner,key="chrysanthemum-petal-"+ring+"-"+i,tx=([x,y])=>[cx+c*x-d*y,cy+d*x+c*y];
+    shape(key,"flower-heart",["Outer","Middle","Inner"][ring]+" petal "+(i+1),[["M",base,-3],["C",base+len*.26,-w*.78,len*.66,-w*.5+curl*.32,len*.86,-w*.28+curl*.66],["C",len*1.04,curl*.77,len*1.025,curl+11,len*.89,curl+18],["C",len*.71,curl+w*.48,len*.42,w*.62+curl*.25,base+len*.08,5],["C",base+len*.02,3,base,0,base,-3]],def.fill,def.stroke,tx);
+    if(ring<2){shape(key+"-fold",key,"Petal "+(i+1)+" folded highlight",[["M",base+8,0],["C",len*.34,-w*.2,len*.66,-w*.15+curl*.32,len*.92,curl*.80],["C",len*.79,curl*.50+w*.16,len*.43,w*.12,base+8,0]],ring===0?gold:paper,.35,tx);}
+   }
+  }
+  ellipse("flower-heart","flower-stem","Layered central flower heart",cx,cy,19,18,main,1.8);
+  for(let i=0;i<5;i++){const a=turn+i*Math.PI*2/5;ellipse("flower-heart-dot-"+i,"flower-heart","Central pollen highlight "+(i+1),cx+8*Math.cos(a),cy+8*Math.sin(a),3.4,3.1,gold,.7);}
  }else if(subject==="orchid"){
   // Asymmetric branch grammar: independent stems, organic lobes and articulated
   // flower/leaf subtrees. Variation changes both bend and individual petal silhouettes.
@@ -146,6 +167,8 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    e.kind=/leaf|petal|flower|stem|medallion/.test(k)?"ornament":"accessory";e.role=k==="vessel"?"base":/handle|neck|foot/.test(k)?"plane":k==="stem"?"contour":/medallion/.test(k)?"plane":"detail";
   }else if(subject==="koi"){
    e.kind=k.startsWith("eddy")?"ornament":"anatomy";e.role=k==="body"||k==="tail"||k.endsWith("-fin")?"base":/color|light/.test(k)?"plane":/ray|gill|scale/.test(k)?"contour":/highlight/.test(k)?"highlight":"detail";
+  }else if(subject==="chrysanthemum"){
+   e.kind="ornament";e.role=k.endsWith("-fold")||k.endsWith("-vein")||k.includes("-dot-")?"highlight":/flower-leaf-|chrysanthemum-petal-|flower-heart/.test(k)?"base":"contour";
   }else if(subject==="orchid"){
    e.kind="ornament";e.role=/petal|^leaf-\d+$|^bud$/.test(k)?"base":/center|lip/.test(k)?"plane":/vein|fold/.test(k)?"highlight":"contour";
   }else{
@@ -153,5 +176,5 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
  }
  const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements,...(finish==="directional"?{treatment:{mode:finish,angle:lightAngle}}:{})};
- planStructuredLayout(raw,()=>0,{complexLocal:subject==="koi"});return raw;
+ planStructuredLayout(raw,()=>0,{complexLocal:subject==="koi"||subject==="chrysanthemum"});return raw;
 }

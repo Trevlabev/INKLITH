@@ -1,6 +1,6 @@
 import {folderForLayer,readLayerFolders,writeLayerFolders} from "./layer-folders.mjs";
 import {CLIP_BASE,stripLayerClipRendering} from "./layer-clip.mjs";
-import {readLayerBlendStyle,psdBlend} from "./layer-blend.mjs";
+import {layerBlend,psdBlend} from "./layer-blend.mjs";
 // PSD interoperability. Only the local, self-hosted library sees artwork.
 import {alphaBounds} from "./psd.mjs";
 export const PSD_COMPONENT_LIMIT=256,PSD_STACK_PIXEL_BUDGET=12000000;
@@ -12,13 +12,22 @@ export function canSplitPSDGroup(el){
  const own=el.getAttribute("data-vf-label");
  return el.localName==="g"&&el.getAttribute("data-vf-raster")!=="tile-layer"&&!GROUP_EFFECTS.some(k=>el.hasAttribute(k))&&!el.hasAttribute("data-vf-owner")&&!el.hasAttribute("class")&&!String(own||"").startsWith("Linework / ");
 }
+// Raw trusted interchange fixtures may have group opacity or other compositing
+// styles. Those stay in the isolated artwork pixels rather than being treated
+// as a native layer blend. Application SVG admission remains strictly separate.
+export function psdLayerBlend(el){
+ const declarations=(el.getAttribute("style")||"").split(";").map(s=>s.trim()).filter(s=>/^mix-blend-mode\s*:/i.test(s));
+ if(declarations.length>1)throw Error("Conflicting layer blend declarations.");
+ const mode=declarations.length?declarations[0].replace(/^mix-blend-mode\s*:\s*/i,"").trim():el.getAttribute("mix-blend-mode")||"normal";
+ return layerBlend(mode);
+}
 export function layerAtoms(svg,mode="groups"){
  const atoms=[],clipBases=new Set([...svg.children].filter(e=>e.hasAttribute(CLIP_BASE)).map(e=>e.getAttribute(CLIP_BASE)));function walk(el,path=[]){
   for(const ch of [...el.children]){
    if(NON_PAINT.has(ch.localName)||ch.getAttribute("display")==="none"||ch.getAttribute("visibility")==="hidden"||/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)/i.test(ch.getAttribute("style")||""))continue;
    const own=ch.getAttribute("data-vf-label"),name=own||ch.id||ch.localName,trail=[...path,name];
    const safe=canSplitPSDGroup(ch)&&!clipBases.has(ch.id)&&!ch.hasAttribute(CLIP_BASE);
-   if(mode==="components"&&safe)walk(ch,trail);else{let root=ch;while(root.parentElement&&root.parentElement!==svg)root=root.parentElement;const folder=folderForLayer(svg,root.id);atoms.push({el:ch,name:trail.join(" / "),blend:readLayerBlendStyle(ch.getAttribute("style")),clipBase:ch.getAttribute(CLIP_BASE),layerId:ch.id,folder:folder?{id:folder.id,name:folder.name}:null});}
+   if(mode==="components"&&safe)walk(ch,trail);else{let root=ch;while(root.parentElement&&root.parentElement!==svg)root=root.parentElement;const folder=folderForLayer(svg,root.id);atoms.push({el:ch,name:trail.join(" / "),blend:psdLayerBlend(ch),clipBase:ch.getAttribute(CLIP_BASE),layerId:ch.id,folder:folder?{id:folder.id,name:folder.name}:null});}
   }
  }walk(svg);return atoms;
 }

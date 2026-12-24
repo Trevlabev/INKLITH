@@ -8,3 +8,4 @@ test("clipping base remains one independently editable atom rather than disconne
  const base=el("g",{id:"base"},[el("rect",{id:"a"}),el("rect",{id:"b"})]),clip=el("g",{id:"clip","data-vf-clip-base":"base"},[el("rect",{id:"c"})]),svg=el("svg",{},[base,clip]);
  const atoms=layerAtoms(svg,"components");assert.deepEqual(atoms.map(a=>[a.layerId,a.clipBase]),[["base",null],["clip","base"]]);
 });
+test("interchange retains non-blend group style while detecting authored blend independently",()=>{const a=el("g",{id:"a",style:"opacity:.55"},[el("rect")]),b=el("g",{id:"b",style:"opacity:.8; mix-blend-mode: multiply"},[el("rect")]),svg=el("svg",{},[a,b]);assert.deepEqual(layerAtoms(svg,"components").map(x=>[x.layerId,x.blend]),[["a","normal"],["b","multiply"]]);assert.throws(()=>layerAtoms(el("svg",{},[el("path",{style:"mix-blend-mode:unsupported"})])));});

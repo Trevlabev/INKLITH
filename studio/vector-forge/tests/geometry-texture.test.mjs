@@ -43,3 +43,10 @@ test("validated axial source produces true cross-sectional depth, preserves proj
  const a=evaluateFramedJSON(recipe);assert.equal(a.nodes[0].asset.report.valid,true);const tex=textureFromGLB(exportAssembly(a));assert.equal(tex.w,5);assert.equal(tex.h,6);
  const fallback=JSON.parse(assemblyFromArtwork([{...p,outline:{d:"M -.1 -.2 L .15 -.2 L .3 .05 L .1 .2 L -.1 .2 Z",matrix:[1,0,0,1,0,0]}}],{width:.4,depth:.03,rounded:true,inflated:true}));assert.equal(fallback.parts[0].recipe.family,"artwork-inflated-volume");
 });
+
+test("adaptive contour fitting improves a connected narrow curved source and native projection without changing source bytes",async()=>{
+ const {rasterVolumeProposals,projectedAssemblyCoverage}=await import("../procedural-assembly.mjs");const w=100,h=100,rgba=new Uint8ClampedArray(w*h*4),mask=new Uint8Array(w*h);
+ for(let y=7;y<93;y++)for(let x=0;x<w;x++){const center=35+3*Math.sin((y-7)/86*Math.PI*2)+.28*y;if(Math.abs(x+.5-center)<1.5){mask[y*w+x]=1;rgba.set([100,160,80,255],(y*w+x)*4);}}
+ const original=rgba.slice(),actual=adaptiveContour=>{const r=rasterVolumeProposals({rgba,w,h},{mode:"alpha",limit:1,preferOutline:true,adaptiveContour,minRegionArea:8,adaptiveTexture:true});assert.equal(r.remaining,0);const p=r.proposals[0],a=evaluateFramedJSON(assemblyFromArtwork([p],{width:.3,depth:.02,inflated:true,rounded:true,preserveColor:true}));assert.ok(a.faces<=24000&&a.vertices<=12000);return projectedAssemblyCoverage(a,[p],{width:.3,w,h,sourceMask:mask});};
+ const before=actual(false),after=actual(true);assert.ok(after.iou>before.iou+.03&&after.iou>.94);assert.deepEqual(rgba,original);
+});

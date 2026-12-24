@@ -108,16 +108,12 @@ jobs:
       - name: Install independent PSD QA decoder
         run: python3 -m venv /tmp/inklith-psd-qa && /tmp/inklith-psd-qa/bin/pip install --disable-pip-version-check psd-tools==1.10.13
       - name: Provision independent video timing decoder (CI only)
+        timeout-minutes: 3
         run: |
-          if ! command -v ffprobe >/dev/null 2>&1; then
-            # Playwright dependency provisioning already refreshes package lists.
-            # Retry after a refresh only if the existing lists are unusable.
-            sudo apt-get install -y --no-install-recommends ffmpeg || {
-              sudo apt-get update
-              sudo apt-get install -y --no-install-recommends ffmpeg
-            }
-          fi
-          ffprobe -version
+          # Real libav frame decoding retained. The Ubuntu archive took >18 min fetching
+          # CLI multimedia dependencies and exhausted the complete mandatory gate.
+          /tmp/inklith-psd-qa/bin/python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes --timeout 20 --retries 1 -r tests/video-decoder-requirements.txt
+          /tmp/inklith-psd-qa/bin/python -c 'import av; print(av.__version__, av.library_versions); assert av.__version__ == "16.0.1"'
       - name: Desktop, phone and tablet browser workflows
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory worker/public > /tmp/inklith-http.log 2>&1 &
@@ -203,7 +199,7 @@ jobs:
           node tests/anchor.smoke.mjs
           /tmp/inklith-psd-qa/bin/python tests/verify-anchor-gif.py /tmp
           command -v ffprobe
-          node tests/record-clock.smoke.mjs
+          INKLITH_VIDEO_DECODER_PYTHON=/tmp/inklith-psd-qa/bin/python node tests/record-clock.smoke.mjs
           node tests/auth-desktop.smoke.mjs
       - name: Retain tablet Body Studio evidence
         if: always()

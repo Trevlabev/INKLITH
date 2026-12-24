@@ -65,7 +65,7 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
    const gray=values.map(v=>Math.round(hi-lo>=2?255*(v-lo)/(hi-lo):128).toString(16).padStart(2,"0")).join("");
    sculptField={surface:{frontShare:p.frontShare??sculpt.frontShare,relief:sculpt.relief,heightField:{grid:f.grid,gray}}};
   }if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
-  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:axialDepth!==null?"artwork-axial-volume":useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:axialDepth!==null?{profile,depth:axialDepth,segments:32,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1&&p.mask.w<=32&&p.mask.h<=32?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:axialDepth!==null?"artwork-axial-volume":useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:axialDepth!==null?{profile,depth:axialDepth,segments:32,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:useInflated?{profile,depth:self.thickness,subdivisions:p.fineContour&&!p.mask&&profile.length>48?1:p.mask?.kind==="solid"&&parts.length===1&&p.mask.w<=32&&p.mask.h<=32?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const assembled={version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result};
  if(paintOrder&&inflated&&parts.length>1){
@@ -106,7 +106,7 @@ export function compileAssemblyStudy(text,pose=null){
 // occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
-export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false,allowFineMask=false,preferOutline=false,minRegionArea=null,adaptiveTexture=false}={}){
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false,allowFineMask=false,preferOutline=false,minRegionArea=null,adaptiveTexture=false,adaptiveContour=false}={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
  const minArea=minRegionArea===null?Math.max(14,Math.floor(w*h*.003)):minRegionArea;if(!Number.isInteger(minArea)||minArea<8||minArea>w*h)throw Error("Invalid local region threshold.");
  const discovery=discoverConnectedRegions(rgba,w,h,{mode,tolerance,edgeTolerance:tolerance,minArea,limit});
@@ -121,7 +121,8 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
    const b=candidate.bounds,original={w:b.w,h:b.h,bits:Array.from({length:b.w*b.h},(_,i)=>candidate.mask[(b.y+Math.floor(i/b.w))*w+b.x+i%b.w]?"1":"0").join("")};
    const topology=regionMaskTopology(original);
    const simple=t.contours.length===1&&!topology.holes;
-   if(simple&&(preferOutline||mode!=="alpha"||topology.ambiguous)){try{sample=smoothRasterVolumeContour(t.contours[0]);}catch(e){if(mode!=="alpha"||topology.ambiguous)throw e;}}
+   const outline=loop=>adaptiveContour?fitRasterVolumeContour(loop,candidate.mask,w,h,candidate.bounds):smoothRasterVolumeContour(loop);
+   if(simple&&(preferOutline||mode!=="alpha"||topology.ambiguous)){try{sample=outline(t.contours[0]);}catch(e){if(mode!=="alpha"||topology.ambiguous)throw e;}}
    if(!sample){
     if(topology.components!==1||(!topology.holes&&!simple)||topology.ambiguous)throw Error("Ambiguous compound region");
     // Try bounded resolutions; never accept a sampled mask with a changed
@@ -139,31 +140,31 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
       let intersection=0,union=0;for(let oy=0;oy<b.h;oy++)for(let ox=0;ox<b.w;ox++){const src=original.bits[oy*b.w+ox]==="1",mapped=bits[Math.min(mh-1,Math.floor((oy+.5)*mh/b.h))*mw+Math.min(mw-1,Math.floor((ox+.5)*mw/b.w))]==="1";intersection+=src&&mapped;union+=src||mapped;}
       const iou=union?intersection/union:0;if(iou>=.70&&iou>bestIoU){best=draft;bestIoU=iou;}
      }if(best){mask=best;holeCount=topology.holes;break;}
-    }if(!mask){if(!simple)throw Error("Cutout cannot be preserved within the mesh budget");sample=smoothRasterVolumeContour(t.contours[0]);}
+    }if(!mask){if(!simple)throw Error("Cutout cannot be preserved within the mesh budget");sample=outline(t.contours[0]);}
     if(mask){
     // Store bounded source contour guides separately from the topology mask.
     // They can refine the rim but never add, erase or bridge any opening.
     if(t.contours.length===holeCount+1&&t.contours.length<=8)try{mask.guides=t.contours.map(loop=>smoothRasterVolumeContour(loop).map(([x,y])=>[Math.max(0,Math.min(1,(x-b.x)/b.w)),Math.max(0,Math.min(1,(y-b.y)/b.h))].map(v=>Number(v.toFixed(6)))));}catch{}
-    if(simple&&!mask.guides){mask=null;sample=smoothRasterVolumeContour(t.contours[0]);}else{if(simple)mask.kind="solid";sample=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];}
+    if(simple&&!mask.guides){mask=null;sample=outline(t.contours[0]);}else{if(simple)mask.kind="solid";sample=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]];}
     }
    }
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
    const projectedField=adaptiveTexture?sampleProjectedTexture(rgba,w,h,candidate.mask,sample,Math.max(16,Math.floor((PROJECTED_TEXTURE_LIMIT-limit*16)*candidate.samples/Math.max(1,discovery.opaque))+16)):sampleRegionColorField(rgba,w,h,candidate,sample,Math.max(12,Math.min(144,Math.floor(144*Math.sqrt(candidate.samples/discovery.opaque)))));
-   proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
+   proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),...(adaptiveContour&&!mask&&sample.length>48?{fineContour:true}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch(e){rejected++;const reason=String(e?.message||"Unsupported geometry").slice(0,120);rejectionReasons[reason]=(rejectionReasons[reason]??0)+1;}
  }
  return {proposals,rejected,rejectionReasons,remaining:discovery.opaque-proposals.reduce((sum,p)=>sum+p.samples,0),omitted:discovery.omitted,w,h};
 }
 // Use artist-authored semantic objects or separately named source layers, not
 // guessed anatomy. Disconnected regions remain separate volume candidates.
-export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false,recoverVisible=false,preferOutline=false,auditProjection=false,refineSmall=false,adaptiveTexture=false}={}){
+export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false,recoverVisible=false,preferOutline=false,auditProjection=false,refineSmall=false,adaptiveTexture=false,adaptiveContour=false}={}){
  if(!Array.isArray(parts)||parts.length<1||parts.length>24||!Number.isInteger(limit)||limit<1||limit>24||!full?.rgba||full.rgba.length!==full.w*full.h*4)throw Error("Choose a bounded set of authored source parts.");
  const ids=new Set(),drafts=[],primary=new Map(),sourceDiagnostics=[];let rejected=0,omitted=0;
  for(const part of parts){if(typeof part.id!=="string"||ids.has(part.id)||part.w!==full.w||part.h!==full.h||part.rgba.length!==full.rgba.length)throw Error("Semantic parts must have unique IDs and a shared source registration.");ids.add(part.id);}
  for(const [position,part] of parts.entries()){
   let localArea=0;if(refineSmall)for(let i=3;i<part.rgba.length;i+=4)if(part.rgba[i]>=96)localArea++;
-  let result;try{result=rasterVolumeProposals(part,{mode:"alpha",limit:Math.min(4,limit),includeCoverage:true,allowFineMask,preferOutline,minRegionArea:refineSmall?Math.min(part.w*part.h,Math.max(8,Math.floor(localArea*.015))):null});}catch(e){rejected++;sourceDiagnostics.push({sourceId:part.id,label:part.label||part.id,rejected:1,reason:String(e?.message||"Unsupported region")});continue;}
+  let result;try{result=rasterVolumeProposals(part,{mode:"alpha",limit:Math.min(4,limit),includeCoverage:true,allowFineMask,preferOutline,adaptiveContour,minRegionArea:refineSmall?Math.min(part.w*part.h,Math.max(8,Math.floor(localArea*.015))):null});}catch(e){rejected++;sourceDiagnostics.push({sourceId:part.id,label:part.label||part.id,rejected:1,reason:String(e?.message||"Unsupported region")});continue;}
   rejected+=result.rejected;omitted+=result.omitted;if(result.rejected||result.omitted||result.remaining)sourceDiagnostics.push({sourceId:part.id,label:part.label||part.id,rejected:result.rejected,omitted:result.omitted,remaining:result.remaining,reasons:result.rejectionReasons});
   for(const [i,p] of result.proposals.entries()){const id="semantic-part-"+(position+1)+"-"+(i+1),label=String(part.label||part.id).slice(0,70)+(result.proposals.length>1?" "+(i+1):"");drafts.push({...p,id,label,sourcePart:part.id,...(part.plannedOwner?{plannedOwner:part.plannedOwner}:{}),sourceParent:part.parentId??null,assumedSubpart:i>0,position,...(part.procedure?{procedure:part.procedure,depthScale:part.depthScale,frontShare:part.frontShare}:{})});}
  }
@@ -237,20 +238,37 @@ function sampleRegionColorField(rgba,w,h,candidate,points,grid=12){
 // Simplify pixel stair-steps by bounded closed-contour distance, then soften
 // only subpixel local turns. Preserve coarse corners, keep artist review,
 // reject self-crossings and retain the previous valid contour if needed.
-export function smoothRasterVolumeContour(raw){
- if(!Array.isArray(raw)||raw.length<3||raw.length>4096)throw Error("Source contour exceeds the bounded smoothing budget.");
+export function smoothRasterVolumeContour(raw,{tolerance=.85,maxPoints=48,minArea=1,soften=.6}={}){
+ if(!Array.isArray(raw)||raw.length<3||raw.length>4096||![.85,.4,.2].includes(tolerance)||![48,64].includes(maxPoints)||![1,.1,.01].includes(minArea)||![.6,.2,0].includes(soften))throw Error("Source contour exceeds the bounded smoothing budget.");
  let sample=raw.map(p=>[...p]);
  const a=sample[0],far=sample.reduce((best,p,i)=>Math.hypot(p[0]-a[0],p[1]-a[1])>Math.hypot(sample[best][0]-a[0],sample[best][1]-a[1])?i:best,1);
  const distanceToSegment=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],len=dx*dx+dy*dy,t=len?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/len)):0;return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);};
- function simplify(points){if(points.length<=2)return points;let max=0,at=0;for(let i=1;i<points.length-1;i++){let d=distanceToSegment(points[i],points[0],points.at(-1));if(d>max){max=d;at=i;}}return max<=.85?[points[0],points.at(-1)]:[...simplify(points.slice(0,at+1)).slice(0,-1),...simplify(points.slice(at))];}
+ function simplify(points){if(points.length<=2)return points;let max=0,at=0;for(let i=1;i<points.length-1;i++){let d=distanceToSegment(points[i],points[0],points.at(-1));if(d>max){max=d;at=i;}}return max<=tolerance?[points[0],points.at(-1)]:[...simplify(points.slice(0,at+1)).slice(0,-1),...simplify(points.slice(at))];}
  if(raw.length>4){const reduced=simplify(sample.slice(0,far+1)).slice(0,-1).concat(simplify(sample.slice(far).concat([sample[0]])).slice(0,-1));if(reduced.length>=3)sample=reduced;}
- while(sample.length>3){let min=Infinity,index=-1;for(let i=0;i<sample.length;i++){const u=sample[(i+sample.length-1)%sample.length],v=sample[i],q=sample[(i+1)%sample.length],area=Math.abs((v[0]-u[0])*(q[1]-v[1])-(v[1]-u[1])*(q[0]-v[0]));if(area<min){min=area;index=i;}}if(sample.length<=48&&min>1)break;sample.splice(index,1);}
- const softened=sample.map((v,i)=>{const u=sample[(i+sample.length-1)%sample.length],q=sample[(i+1)%sample.length],du=[u[0]-v[0],u[1]-v[1]],dq=[q[0]-v[0],q[1]-v[1]],lu=Math.hypot(...du),lq=Math.hypot(...dq),cos=(du[0]*dq[0]+du[1]*dq[1])/(lu*lq||1);if(cos>-.6)return v;const delta=[(du[0]+dq[0])*.1,(du[1]+dq[1])*.1],scale=Math.min(1,.6/(Math.hypot(...delta)||1));return v.map((x,k)=>Number((x+delta[k]*scale).toFixed(4)));});
+ while(sample.length>3){let min=Infinity,index=-1;for(let i=0;i<sample.length;i++){const u=sample[(i+sample.length-1)%sample.length],v=sample[i],q=sample[(i+1)%sample.length],area=Math.abs((v[0]-u[0])*(q[1]-v[1])-(v[1]-u[1])*(q[0]-v[0]));if(area<min){min=area;index=i;}}if(sample.length<=maxPoints&&min>minArea)break;sample.splice(index,1);}
+ const softened=sample.map((v,i)=>{const u=sample[(i+sample.length-1)%sample.length],q=sample[(i+1)%sample.length],du=[u[0]-v[0],u[1]-v[1]],dq=[q[0]-v[0],q[1]-v[1]],lu=Math.hypot(...du),lq=Math.hypot(...dq),cos=(du[0]*dq[0]+du[1]*dq[1])/(lu*lq||1);if(cos>-.6)return v;const delta=[(du[0]+dq[0])*.1,(du[1]+dq[1])*.1],scale=Math.min(1,soften/(Math.hypot(...delta)||1));return v.map((x,k)=>Number((x+delta[k]*scale).toFixed(4)));});
  // normalizeProfile also validates winding and rejects geometry that crosses itself.
  const check=points=>{const min=[0,1].map(i=>Math.min(...points.map(p=>p[i]))),max=[0,1].map(i=>Math.max(...points.map(p=>p[i]))),scale=Math.max(max[0]-min[0],max[1]-min[1]);if(!scale)throw Error("Empty contour");return normalizeProfile(points.map(p=>p.map((v,i)=>(v-min[i])/scale))).map(p=>p.map((v,i)=>Number((v*scale+min[i]).toFixed(4))));};
  try{return check(softened);}catch{return check(sample);}
 }
 
+// Compare a bounded contour with its actual assigned source pixels. Scanline
+// fill avoids quadratic point-in-polygon work for every pixel. This is a local
+// sampled silhouette check, not a claim of actual 3D or inferred structure.
+export function rasterContourAgreement(points,mask,w,h,bounds){
+ const x0=Math.max(0,Math.floor(bounds.x)-2),x1=Math.min(w,Math.ceil(bounds.x+bounds.w)+2),y0=Math.max(0,Math.floor(bounds.y)-2),y1=Math.min(h,Math.ceil(bounds.y+bounds.h)+2);let src=0,covered=0,intersection=0;
+ for(let y=y0;y<y1;y++){
+  const yy=y+.5,crossings=[];for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];if((a[1]>yy)!==(b[1]>yy))crossings.push(a[0]+(yy-a[1])*(b[0]-a[0])/(b[1]-a[1]));}crossings.sort((a,b)=>a-b);
+  let j=0;for(let x=x0;x<x1;x++){const xx=x+.5;while(j<crossings.length&&crossings[j]<=xx)j++;const yes=(j%2)===1,source=!!mask[y*w+x];src+=source;covered+=yes;intersection+=yes&&source;}
+ }
+ return {recall:src?intersection/src:0,iou:src+covered-intersection?intersection/(src+covered-intersection):0};
+}
+export function fitRasterVolumeContour(raw,mask,w,h,bounds){
+ const baseline=smoothRasterVolumeContour(raw);let best=baseline,score=rasterContourAgreement(baseline,mask,w,h,bounds).iou;
+ if(score>=.97)return best;
+ for(const config of [{tolerance:.4,maxPoints:48,minArea:.1,soften:.2},{tolerance:.2,maxPoints:64,minArea:.01,soften:0}]){try{const sample=smoothRasterVolumeContour(raw,config),next=rasterContourAgreement(sample,mask,w,h,bounds).iou;if(next>score+.012){best=sample;score=next;}if(score>=.985)break;}catch{/* Keep independently validated prior contour. */}}
+ return best;
+}
 // Explicit foreground isolation for flat backgrounds only. Flood from the
 // perimeter through similar colors; an enclosed similarly-colored design is
 // never erased merely because it shares a color with the background.

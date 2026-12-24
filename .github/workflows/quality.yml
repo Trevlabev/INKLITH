@@ -177,11 +177,14 @@ jobs:
           node tests/body-owned-ink.smoke.mjs
           node tests/body-owned-ink.smoke.mjs --experience
           node tests/semantic-contour-veto.smoke.mjs
+          node tests/semantic-fine-contour.smoke.mjs
           node tests/folder-motion-handoff.smoke.mjs
           node tests/authored-geometry.smoke.mjs
           node tests/creative-koi.smoke.mjs
           node tests/creative-floral.smoke.mjs
+          node tests/creative-fern-scarab.smoke.mjs
           node tests/raster-selection.smoke.mjs
+          node tests/raster-color-selection.smoke.mjs
           node tests/pixel-lift.smoke.mjs
           node tests/brush-tip-author.smoke.mjs
           node tests/professional-shell.smoke.mjs

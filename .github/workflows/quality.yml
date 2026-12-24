@@ -164,7 +164,24 @@ jobs:
           node tests/professional-creation.smoke.mjs
           node tests/tiled-raster.smoke.mjs
           node tests/dense-spatial-raster.smoke.mjs
+          node tests/layer-blend.smoke.mjs
+          node tests/layer-blend.smoke.mjs --experience
+          node tests/raster-smudge.smoke.mjs
+          node tests/raster-smudge-experience.smoke.mjs
+          node tests/layer-clip.smoke.mjs
+          node tests/layer-clip.smoke.mjs --experience
+          node tests/raster-clip.smoke.mjs
+          node tests/layer-folders.smoke.mjs
+          node tests/layer-folders.smoke.mjs --experience
+          node tests/pigment-map.smoke.mjs
+          node tests/body-owned-ink.smoke.mjs
+          node tests/body-owned-ink.smoke.mjs --experience
+          node tests/semantic-contour-veto.smoke.mjs
+          node tests/folder-motion-handoff.smoke.mjs
+          node tests/authored-geometry.smoke.mjs
+          node tests/creative-koi.smoke.mjs
           node tests/raster-selection.smoke.mjs
+          node tests/pixel-lift.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs
           node tests/body-touch.smoke.mjs

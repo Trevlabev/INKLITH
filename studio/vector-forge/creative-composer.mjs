@@ -8,8 +8,8 @@ const palettes={
 };
 const round=x=>Math.round(x*1000)/1000;
 export function composeFlash({subject="moth",variation=.5,palette="botanical",finish="flat",lightAngle=45}={}){
- if(!["moth","vessel","mask","orchid"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
- const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study"};
+ if(!["moth","vessel","mask","orchid","koi"].includes(subject)||!Object.hasOwn(palettes,palette)||!Number.isFinite(variation)||variation<0||variation>1||!["flat","directional"].includes(finish)||!Number.isFinite(lightAngle)||Math.abs(lightAngle)>180)throw Error("Choose a supported subject, palette and composition variation.");
+ const [ink,main,gold,green,paper]=palettes[palette],elements=[],labels={moth:"Nocturnal moth",vessel:"Botanical amphora",mask:"Art Nouveau mask",orchid:"Wild orchid study",koi:"Flowing koi study"};
  const path=(key,parent,label,cmds,fill,strokeWidth=3,transform=([x,y])=>[x,y])=>{
   const converted=cmds.map(([cmd,...points])=>[cmd,...points.map(p=>transform(p).map(round))]),points=converted.flatMap(c=>c.slice(1));
   const x=Math.min(...points.map(p=>p[0]))-.02,y=Math.min(...points.map(p=>p[1]))-.02,w=Math.max(...points.map(p=>p[0]))-x+.02,h=Math.max(...points.map(p=>p[1]))-y+.02;
@@ -55,6 +55,41 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    shape("petal-"+i,"flower","Flower petal "+(i+1),[["M",240,224],["C",220,209,224,190,240,188],["C",256,190,260,209,240,224]],gold,2,tx);}
   ellipse("flower","medallion","Flower center",240,225,10*width,10,main,2);
   shape("foot","vessel","Foot band",[["M",194,405],["C",220,409,260,409,286,405],["L",286,416],["L",299,427],["L",181,427],["L",194,416]],green,3,t);
+ }else if(subject==="koi"){
+  // A continuous joint-free swimming spine drives the whole design. Variation
+  // changes arc, silhouette and scale cadence together rather than moving
+  // independent decoration. The same frame determines fins, eye positions,
+  // gills, and scale spacing, keeping ornament inside the authored body.
+  const amp=48+variation*31,turn=1.63+variation*.19;
+  const frame=t=>{const a=(t-.12)*Math.PI*turn,x=240+amp*Math.sin(a)-18*t,y=70+300*t,dx=amp*Math.PI*turn*Math.cos(a)-18,dy=300,l=Math.hypot(dx,dy);return {x,y,tx:dx/l,ty:dy/l,nx:-dy/l,ny:dx/l};};
+  const radius=t=>{if(t<.115)return Math.max(2,43*Math.sqrt(Math.max(0,1-((.115-t)/.115)**2)));const v=(t-.115)/.885;return Math.max(3,43*(1-.88*Math.pow(v,1.18))+4*Math.sin(Math.PI*v));};
+  const pt=(t,u=0,f=0)=>{const q=frame(t);return [q.x+q.nx*u+q.tx*f,q.y+q.ny*u+q.ty*f];};
+  const C=(p,q,r)=>["C",...p,...q,...r],M=p=>["M",...p],L=p=>["L",...p];
+  const smooth=points=>{const commands=[M(points[0])];for(let i=0;i<points.length;i++){const a=points[(i-1+points.length)%points.length],b=points[i],c=points[(i+1)%points.length],d=points[(i+2)%points.length];commands.push(C([b[0]+(c[0]-a[0])/6,b[1]+(c[1]-a[1])/6],[c[0]-(d[0]-b[0])/6,c[1]-(d[1]-b[1])/6],c));}return commands;};
+  // Low, sweeping water accents are independent ornamental layers.
+  shape("eddy-left",null,"Curling water ribbon",[["M",64,286],["C",24,256,30,205,77,183],["C",53,210,50,240,79,263],["C",112,287,124,310,112,335],["C",109,307,81,298,64,286]],green,1.7);
+  shape("eddy-right",null,"Countercurrent ribbon",[["M",386,194],["C",426,213,439,253,416,286],["C",398,313,373,314,366,343],["C",384,311,418,286,410,255],["C",407,228,395,211,386,194]],green,1.7);
+  const tail=.976,tw=radius(tail),tailTip=pt(tail,0,78);
+  shape("tail","body","Flowing tail fin",[M(pt(tail,-tw)),C(pt(tail,-28,19),pt(tail,-62,52),pt(tail,-43,78)),C(pt(tail,-22,72),pt(tail,-11,53),pt(tail,0,45)),C(pt(tail,13,61),pt(tail,27,82),pt(tail,48,76)),C(pt(tail,61,45),pt(tail,24,11),pt(tail,tw))],green,4);
+  for(let j=1;j<=3;j++)for(const sign of [-1,1]){const u=sign*(9+j*9);shape("tail-ray-"+sign+"-"+j,"tail","Tail fin ray",[M(pt(tail,sign*tw*.6)),C(pt(tail,u*.4,19),pt(tail,u,43),pt(tail,u,66)),C(pt(tail,u*.85,41),pt(tail,u*.3,17),pt(tail,sign*tw*.6))],paper,1.2);}
+  for(const [side,sign,t] of [["left",-1,.25],["right",1,.30]]){
+   const r=radius(t),anchor=pt(t,sign*r*.77),tip=pt(t,sign*(r+58),29);
+   shape(side+"-fin","body",side+" pectoral fin",[M(anchor),C(pt(t,sign*(r+19),-13),pt(t,sign*(r+56),2),tip),C(pt(t,sign*(r+43),54),pt(t,sign*(r+19),44),pt(t,sign*r*.69,23)),L(anchor)],green,3.6);
+   for(let j=0;j<3;j++)shape(side+"-fin-ray-"+j,side+"-fin",side+" fin ray",[M(pt(t,sign*r*.82,5+j*5)),C(pt(t,sign*(r+20+j*6),6+j*7),pt(t,sign*(r+39+j*3),19+j*7),pt(t,sign*(r+43+j*2),28+j*5)),C(pt(t,sign*(r+35+j*3),22+j*5),pt(t,sign*(r+19),11+j*6),pt(t,sign*r*.82,5+j*5))],paper,1);
+  }
+  const rails=[0,.008,.02,.038,.06,.09,...Array.from({length:23},(_,i)=>.115+.885*i/22)],body=[...rails.map(t=>pt(t,-radius(t))),...rails.slice().reverse().map(t=>pt(t,radius(t)))];
+  shape("body",null,"Koi body",smooth(body),paper,3.7);
+  // Two organic color fields follow the anatomical frame and leave a readable
+  // dark contour; their depth and color are editable independently.
+  const field=(name,from,to,lo,hi,fill)=>{const ts=Array.from({length:11},(_,i)=>from+(to-from)*i/10),mid=(lo+hi)/2,half=(hi-lo)/2,w=t=>Math.max(.05,Math.sin(Math.PI*(t-from)/(to-from))**.45)*(1+.12*Math.sin(t*21+variation));const pts=[...ts.map(t=>pt(t,radius(t)*(mid-half*w(t)))),...ts.slice().reverse().map(t=>pt(t,radius(t)*(mid+half*w(t))))];shape(name,"body",name.replaceAll("-"," "),smooth(pts),fill,1.15);};
+  field("shoulder-color-patch",.13,.45,-.82,.30,main);field("midbody-color-patch",.40,.71,-.22,.82,main);field("tail-color-patch",.73,.93,-.66,.60,gold);
+  const rows=8+Math.round(variation*3);
+  for(let j=0;j<rows;j++){const t=.25+j*(.60/(rows-1)),r=radius(t),stagger=j%2?.08:0;for(let k=-1;k<=1;k++){const u=(k*.43+stagger)*r,span=Math.min(8,r*.19),f=Math.min(8,r*.21);shape("scale-"+j+"-"+(k+1),"body","Scale plate "+(j+1)+"."+(k+2),[M(pt(t,u-span,-f*.55)),C(pt(t,u-span,0),pt(t,u-span*.35,f),pt(t,u,f)),C(pt(t,u+span*.35,f),pt(t,u+span,0),pt(t,u+span,-f*.55)),C(pt(t,u+span*.35,-f*.16),pt(t,u-span*.35,-f*.16),pt(t,u-span,-f*.55))],(t<.45&&k<=0||t>=.40&&t<.71&&k>=0)?main:t>.73?gold:paper,.85);}}
+  // Head markings and paired eyes use the same moving frame, so every authored
+  // variation retains anatomical registration.
+  for(const [side,sign] of [["left",-1],["right",1]]){const t=.11,r=radius(t),eye=pt(t,sign*r*.55);ellipse(side+"-eye","body",side+" eye",eye[0],eye[1],5.7,6.7,paper,1.5);ellipse(side+"-iris",side+"-eye",side+" iris",eye[0],eye[1],3,3.5,ink,0);const g=.19,gr=radius(g);shape(side+"-gill","body",side+" gill arc",[M(pt(g,sign*gr*.68,-9)),C(pt(g,sign*gr*.83,0),pt(g,sign*gr*.78,10),pt(g,sign*gr*.57,16)),C(pt(g,sign*gr*.70,7),pt(g,sign*gr*.69,0),pt(g,sign*gr*.68,-9))],ink,0);}
+  shape("mouth-line","body","Rounded mouth",[M(pt(.032,-9)),C(pt(.018,-4),pt(.018,4),pt(.032,9)),C(pt(.029,4),pt(.029,-4),pt(.032,-9))],ink,0);
+  const shine=Array.from({length:8},(_,i)=>.14+i*.07);shape("spine-highlight","body","Spine highlight",smooth([...shine.map(t=>pt(t,radius(t)*.06)),...shine.slice().reverse().map(t=>pt(t,radius(t)*.15))]),paper,0);
  }else if(subject==="orchid"){
   // Asymmetric branch grammar: independent stems, organic lobes and articulated
   // flower/leaf subtrees. Variation changes both bend and individual petal silhouettes.
@@ -109,6 +144,8 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
    e.kind="anatomy";e.role=/-(fore|hind)$|^(body|thorax|head)$/.test(k)?"base":/panel|mark|segment/.test(k)?"plane":/shadow/.test(k)?"shadow":/vein|antenna$|rim/.test(k)?"contour":/tip/.test(k)?"highlight":"detail";
   }else if(subject==="vessel"){
    e.kind=/leaf|petal|flower|stem|medallion/.test(k)?"ornament":"accessory";e.role=k==="vessel"?"base":/handle|neck|foot/.test(k)?"plane":k==="stem"?"contour":/medallion/.test(k)?"plane":"detail";
+  }else if(subject==="koi"){
+   e.kind=k.startsWith("eddy")?"ornament":"anatomy";e.role=k==="body"||k==="tail"||k.endsWith("-fin")?"base":/color|light/.test(k)?"plane":/ray|gill|scale/.test(k)?"contour":/highlight/.test(k)?"highlight":"detail";
   }else if(subject==="orchid"){
    e.kind="ornament";e.role=/petal|^leaf-\d+$|^bud$/.test(k)?"base":/center|lip/.test(k)?"plane":/vein|fold/.test(k)?"highlight":"contour";
   }else{
@@ -116,5 +153,5 @@ export function composeFlash({subject="moth",variation=.5,palette="botanical",fi
   }
  }
  const raw={version:1,name:"Editable "+labels[subject],width:480,height:480,elements,...(finish==="directional"?{treatment:{mode:finish,angle:lightAngle}}:{})};
- planStructuredLayout(raw,()=>0);return raw;
+ planStructuredLayout(raw,()=>0,{complexLocal:subject==="koi"});return raw;
 }

@@ -16,7 +16,7 @@ export function primaryDestination(workspace,panel){if(homeTabForPanel(panel))re
 // Motion uses the registered local artwork handoff; no second export engine.
 export const TOOL_GROUPS=Object.freeze([
  {label:"Select & transform",items:[["Select","select-mode"],["Transform","move-mode"],["Edit nodes","nodes-mode"]]},
- {label:"Draw & paint",items:[["Draw outline","draw-mode"],["Textured brush","brush-mode"],["Erase brush strokes","erase-mode"],["Paint pixels","raster-paint-mode"],["Erase pixels","raster-erase-mode"],["Change stroke width","sculpt-mode"]]},
+ {label:"Draw & paint",items:[["Draw outline","draw-mode"],["Textured brush","brush-mode"],["Erase brush strokes","erase-mode"],["Paint pixels","raster-paint-mode"],["Erase pixels","raster-erase-mode"],["Smudge pixels","raster-smudge-mode"],["Change stroke width","sculpt-mode"]]},
  {label:"Shapes & canvas",items:[["Add shape","add-shape"],["Pan canvas","pan-mode"]]}
 ]);
 export const PANEL_GROUPS=Object.freeze([
@@ -399,7 +399,7 @@ export function installExperience(doc=document){
  const directTools=[["Select","select-mode"],["Transform","move-mode"],["Draw","draw-mode"]].map(([name,id])=>{const b=button("",()=>tool(id),"experience-art-command");toolIcon(b,id,name);b.append(make("span","ik-tool-label",name));b.id="experience-direct-"+id;b.dataset.directCommand=id;artTools.append(b);return {b,id};});
  const paintTargetLabel=make("small","","");paintTargetLabel.id="experience-layer-target-label";paintTargetLabel.hidden=true;
  doc.addEventListener("inklith-paint-return-to-canvas",()=>{if(body.classList.contains("experience")){closeMenus();if(!layerPinned)inspector(false);}});
- const paintMode=()=>rasterFocused()||["raster-paint-mode","raster-erase-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
+ const paintMode=()=>rasterFocused()||["raster-paint-mode","raster-erase-mode","raster-smudge-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const brushActive=()=>["brush-mode","raster-paint-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const eraseActive=()=>["erase-mode","raster-erase-mode"].some(id=>$(id)?.getAttribute("aria-pressed")==="true");
  const brushLabel=make("span","experience-tool-text","Brushes");library.s.replaceChildren(brushLabel);toolIcon(library.s,"brush-mode","Brush library");

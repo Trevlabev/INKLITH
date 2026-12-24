@@ -29,3 +29,7 @@ test("explicit bilateral silhouette becomes watertight volumetric geometry not a
  assert.equal(exportGLB(a).subarray(0,4).join(","),"103,108,84,70");
  assert.throws(()=>artworkRevolutionRecipe({d:"M0 0 L100 0 L70 90 L0 100 Z",matrix:source.matrix},{height:.25,segments:48,material:[.6,.3,.2,1]}),/symmetr/);
 });
+test("local complex koi grammar produces 53–62 independent contour elements, bounded varied silhouette and explicit structural roles",()=>{
+ for(const v of [0,.5,1])for(const palette of ["botanical","nocturne","monochrome"]){const a=composeFlash({subject:"koi",variation:v,palette,finish:"directional"});assert.ok(a.elements.length>=50&&a.elements.length<=64);assert.throws(()=>planStructuredLayout(a,()=>0),/32/);const plan=planStructuredLayout(a,()=>0,{complexLocal:true});assert.equal(plan.elements.length,a.elements.length);assert.ok(plan.elements.some(p=>p.key==="body"&&p.role==="base"));assert.ok(plan.elements.filter(x=>x.parent==="body").length>20);}
+ assert.notEqual(composeFlash({subject:"koi",variation:0}).elements.find(p=>p.key==="body").d,composeFlash({subject:"koi",variation:1}).elements.find(p=>p.key==="body").d);
+});

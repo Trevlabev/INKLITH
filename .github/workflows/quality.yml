@@ -198,7 +198,7 @@ jobs:
           node tests/card-reopen.smoke.mjs
           node tests/anchor.smoke.mjs
           /tmp/inklith-psd-qa/bin/python tests/verify-anchor-gif.py /tmp
-          command -v ffprobe
+          test -x /tmp/inklith-psd-qa/bin/python
           INKLITH_VIDEO_DECODER_PYTHON=/tmp/inklith-psd-qa/bin/python node tests/record-clock.smoke.mjs
           node tests/auth-desktop.smoke.mjs
       - name: Retain tablet Body Studio evidence

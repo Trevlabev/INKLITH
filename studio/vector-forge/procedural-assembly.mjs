@@ -1,6 +1,7 @@
+import {encodeProjectedTexture,PROJECTED_TEXTURE_LIMIT} from "./geometry-texture.mjs";
 // Browser adapter for the recovered bounded Geometry R5 assembly evaluator.
 import {evaluateFramedJSON,exportAssembly,rotate} from "./frames.mjs";
-import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile,regionMaskTopology} from "./procedural-geometry-core.mjs";
+import {artworkExtrusionRecipe,artworkOutlineSample,geometryFaceColor,normalizeProfile,regionMaskTopology,artworkAxialMesh} from "./procedural-geometry-core.mjs";
 import {poseAssembly,pivotTowardParentMesh} from "./pivot-pose.mjs";
 const identity=[0,0,0,1],zero=[0,0,0];
 // Artist-directed structural hierarchy partition. All original member IDs
@@ -38,27 +39,33 @@ export function assemblyFromArtwork(parts,{width,depth,taper=.78,rounded=false,r
  if(sculpt!==null&&(!inflated||!Number.isFinite(sculpt.frontShare)||sculpt.frontShare<.15||sculpt.frontShare>.85||!Number.isFinite(sculpt.relief)||Math.abs(sculpt.relief)>1))throw Error("Choose bounded sculpt settings for inflated geometry.");
  const data=parts.map(p=>{
   if(typeof p.id!=="string"||!Array.isArray(p.material)||p.material.length!==4)throw Error("Each selected component needs an identity and solid color.");
-  if(p.procedure!==undefined&&(!["inflated","rounded","thin-volume"].includes(p.procedure)||!Number.isFinite(p.depthScale)||p.depthScale<.25||p.depthScale>2||!Number.isFinite(p.frontShare)||p.frontShare<.15||p.frontShare>.85))throw Error("Invalid bounded procedural plan part.");
+  if(p.procedure!==undefined&&(!["inflated","rounded","thin-volume","axial-volume"].includes(p.procedure)||!Number.isFinite(p.depthScale)||p.depthScale<.25||p.depthScale>2||!Number.isFinite(p.frontShare)||p.frontShare<.15||p.frontShare>.85))throw Error("Invalid bounded procedural plan part.");
   const id=p.id.toLowerCase().replace(/[^a-z0-9-]/g,"-").slice(0,40);if(!/^[a-z][a-z0-9-]{0,39}$/.test(id))throw Error("Invalid selected part identity.");
   const label=typeof p.label==="string"?p.label.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,100):"";return {...p,label,id,sourceId:p.id,...artworkOutlineSample(p.outline,{sampleCurves:true})};
  });
  if(new Set(data.map(p=>p.id)).size!==data.length)throw Error("Selected identities collide; rename parts before constructing.");
  const xmin=Math.min(...data.map(p=>p.ends[0][0])),xmax=Math.max(...data.map(p=>p.ends[0][1])),zmin=Math.min(...data.map(p=>p.ends[1][0])),zmax=Math.max(...data.map(p=>p.ends[1][1]));
  const scale=width/((rounded||inflated)?Math.max(xmax-xmin,zmax-zmin):xmax-xmin),center=[(xmin+xmax)/2,(zmin+zmax)/2],root=rootId?data.find(p=>p.sourceId===rootId):data[0];if(!root)throw Error("Choose a root among the selected regions.");
- const map=new Map(data.map((p,i)=>[p.sourceId,{...p,thickness:(rounded||inflated)?Math.max(.001,depth*Math.min(1,Math.sqrt(p.span*(p.ends[1][1]-p.ends[1][0]))*scale/width)*(p.depthScale??1)):depth,position:[(p.center[0]-center[0])*scale,i*depth*.16,-(p.center[1]-center[1])*scale]}]));
+ const map=new Map(data.map((p,i)=>{
+  const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);let axialDepth=null;
+  if(p.procedure==="axial-volume"&&!p.mask){try{const d=Math.max(.001,Math.min(1,p.span*scale*(p.depthScale??1)));artworkAxialMesh(profile,d,32);axialDepth=d;}catch{/* Source symmetry unsupported; use validated inflated volume. */}}
+  const thickness=axialDepth??((rounded||inflated)?Math.max(.001,depth*Math.min(1,Math.sqrt(p.span*(p.ends[1][1]-p.ends[1][0]))*scale/width)*(p.depthScale??1)):depth);
+  return [p.sourceId,{...p,profile,axialDepth,thickness,position:[(p.center[0]-center[0])*scale,i*depth*.16,-(p.center[1]-center[1])*scale]}];
+ }));
  const result=data.map((p,i)=>{
   const self=map.get(p.sourceId),parent=p.sourceId===root.sourceId?null:map.get(p.parentId)||map.get(root.sourceId);
   // Explicit selected hierarchy can be used when available; no physical joints inferred.
   if(parent&&parent.sourceId===self.sourceId)throw Error("A part cannot parent itself.");
-  const profile=p.points.map(([x,z])=>[(x-p.center[0])*scale,(z-p.center[1])*scale]);
+  const profile=self.profile;
   const offset=parent?self.position.map((v,k)=>v-parent.position[k]+(k===1?(parent.thickness-self.thickness)*(1-(sculpt?.frontShare??.5)):0)):self.position;
   const field=preserveColor&&(inflated||rounded)&&p.colorField?{colorField:p.colorField}:{};
-  const useInflated=!!p.mask||(inflated&&p.procedure!=="rounded");
+  const axialDepth=self.axialDepth;
+  const useInflated=axialDepth===null&&(!!p.mask||(inflated&&p.procedure!=="rounded"));
   let sculptField={};if(sculpt){const f=p.colorField;if(!f)throw Error("A local image region is required for tone-sculpted geometry.");const values=f.rgb.match(/.{6}/g).map(h=>[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)).reduce((n,c,i)=>n+c*[.2126,.7152,.0722][i],0)),lo=Math.min(...values),hi=Math.max(...values);
    const gray=values.map(v=>Math.round(hi-lo>=2?255*(v-lo)/(hi-lo):128).toString(16).padStart(2,"0")).join("");
    sculptField={surface:{frontShare:p.frontShare??sculpt.frontShare,relief:sculpt.relief,heightField:{grid:f.grid,gray}}};
   }if(p.mask&&!rounded&&!inflated)throw Error("Perforated regions require a rounded volume.");
-  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1&&p.mask.w<=32&&p.mask.h<=32?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
+  return {id:self.id,...(p.label?{label:p.label}:{}),parent:parent?.id??null,rotation:[0,0,0,1],offset,...(parent?{parentAnchor:"base",childAnchor:"base"}:{}),recipe:{version:1,id:self.id,family:axialDepth!==null?"artwork-axial-volume":useInflated?"artwork-inflated-volume":rounded?"artwork-rounded-volume":"artwork-relief",parameters:axialDepth!==null?{profile,depth:axialDepth,segments:32,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:useInflated?{profile,depth:self.thickness,subdivisions:p.mask?.kind==="solid"&&parts.length===1&&p.mask.w<=32&&p.mask.h<=32?3:2,...(p.mask?{mask:p.mask}:{}),...sculptField,...field,...(preserveColor&&p.projectedField?{projectedField:p.projectedField}:{})}:rounded?{profile,depth:self.thickness,rings:9,...field}:{profile,depth,taper},material:p.material},pivot:[0,0,0]};
  });
  const assembled={version:2,id:inflated?"artwork-inflated-assembly":rounded?"artwork-rounded-assembly":"artwork-relief-assembly",parts:result};
  if(paintOrder&&inflated&&parts.length>1){
@@ -89,7 +96,7 @@ export function compileAssemblyStudy(text,pose=null){
  for(const part of assembly.nodes){
   const offset=positions.length;
   for(const [k,p] of part.asset.mesh.positions.entries()){positions.push(rotate(part.worldRotation,p).map((v,i)=>v+part.worldTranslation[i]));vertexColors.push(part.asset.mesh.vertexColors?.[k]??part.asset.recipe.material.slice(0,3));vertexUVs.push(part.asset.mesh.vertexUVs?.[k]??[0,0]);}
-  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceTextures.push(part.asset.recipe.parameters?.projectedField??null);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume"].includes(part.asset.recipe.family));}
+  for(const f of part.asset.mesh.faces){faces.push(f.map(i=>i+offset));faceMaterials.push(geometryFaceColor(part.asset,f));faceTextures.push(part.asset.recipe.parameters?.projectedField??null);faceSmooth.push(["artwork-rounded-volume","artwork-inflated-volume","artwork-axial-volume"].includes(part.asset.recipe.family));}
  }
  return {glb,source:JSON.parse(text),pose,partIds:rest.nodes.map(n=>n.id),asset:{mesh:{positions,faces,faceMaterials,faceSmooth,vertexColors,vertexUVs,faceTextures},recipe:{id:assembly.id,family:"linked-assembly"},report:{partCount:assembly.nodes.length,vertexCount:positions.length,faceCount:faces.length}}};
 }
@@ -99,7 +106,7 @@ export function compileAssemblyStudy(text,pose=null){
 // occupied pixels; bounded perforated regions retain reviewed open cutouts.
 import {discoverConnectedRegions} from "./semantic-trace.mjs";
 import {traceRaster} from "./trace-core.mjs";
-export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false,allowFineMask=false,preferOutline=false,minRegionArea=null}={}){
+export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="color",includeCoverage=false,allowFineMask=false,preferOutline=false,minRegionArea=null,adaptiveTexture=false}={}){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||w*h*4!==rgba?.length)throw Error("Use a bounded local raster sample.");
  const minArea=minRegionArea===null?Math.max(14,Math.floor(w*h*.003)):minRegionArea;if(!Number.isInteger(minArea)||minArea<8||minArea>w*h)throw Error("Invalid local region threshold.");
  const discovery=discoverConnectedRegions(rgba,w,h,{mode,tolerance,edgeTolerance:tolerance,minArea,limit});
@@ -142,7 +149,7 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
    }
    const d=sample.map((p,i)=>(i?"L":"M")+p.map(v=>Number(v.toFixed(4))).join(" ")).join(" ")+" Z",id="image-region-"+(proposals.length+1),hex="#"+candidate.color.map(c=>c.toString(16).padStart(2,"0")).join("");
    const colorField=sampleRegionColorField(rgba,w,h,candidate,sample);
-   const projectedField=sampleRegionColorField(rgba,w,h,candidate,sample,Math.max(12,Math.min(144,Math.floor(144*Math.sqrt(candidate.samples/discovery.opaque)))));
+   const projectedField=adaptiveTexture?sampleProjectedTexture(rgba,w,h,candidate.mask,sample,Math.max(16,Math.floor((PROJECTED_TEXTURE_LIMIT-limit*16)*candidate.samples/Math.max(1,discovery.opaque))+16)):sampleRegionColorField(rgba,w,h,candidate,sample,Math.max(12,Math.min(144,Math.floor(144*Math.sqrt(candidate.samples/discovery.opaque)))));
    proposals.push({...(includeCoverage?{coverageMask:candidate.mask}:{}),colorField,projectedField,holeCount,...(mask?{mask}:{}),id,outline:{d,matrix:[1,0,0,1,0,0]},material:candidate.color.map(c=>c/255).concat(1),hex,samples:candidate.samples,bounds:candidate.bounds});
   }catch(e){rejected++;const reason=String(e?.message||"Unsupported geometry").slice(0,120);rejectionReasons[reason]=(rejectionReasons[reason]??0)+1;}
  }
@@ -150,7 +157,7 @@ export function rasterVolumeProposals({rgba,w,h},{tolerance=32,limit=10,mode="co
 }
 // Use artist-authored semantic objects or separately named source layers, not
 // guessed anatomy. Disconnected regions remain separate volume candidates.
-export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false,recoverVisible=false,preferOutline=false,auditProjection=false,refineSmall=false}={}){
+export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask=false,recoverVisible=false,preferOutline=false,auditProjection=false,refineSmall=false,adaptiveTexture=false}={}){
  if(!Array.isArray(parts)||parts.length<1||parts.length>24||!Number.isInteger(limit)||limit<1||limit>24||!full?.rgba||full.rgba.length!==full.w*full.h*4)throw Error("Choose a bounded set of authored source parts.");
  const ids=new Set(),drafts=[],primary=new Map(),sourceDiagnostics=[];let rejected=0,omitted=0;
  for(const part of parts){if(typeof part.id!=="string"||ids.has(part.id)||part.w!==full.w||part.h!==full.h||part.rgba.length!==full.rgba.length)throw Error("Semantic parts must have unique IDs and a shared source registration.");ids.add(part.id);}
@@ -184,13 +191,35 @@ export function semanticRasterVolumeProposals(parts,full,{limit=12,allowFineMask
  // the number of semantic parts and producing an invalid recipe.
  const totalSamples=candidates.reduce((n,p)=>n+p.samples,0);
  function reducedField(field,grid){if(!field||field.grid<=grid)return field;let rgb="";for(let y=0;y<grid;y++)for(let x=0;x<grid;x++){const sx=Math.min(field.grid-1,Math.floor((x+.5)*field.grid/grid)),sy=Math.min(field.grid-1,Math.floor((y+.5)*field.grid/grid));rgb+=field.rgb.slice((sy*field.grid+sx)*6,(sy*field.grid+sx)*6+6);}return {grid,rgb};}
- const proposals=candidates.map(({coverageMask,sourceParent,position,...p})=>({...p,projectedField:reducedField(p.projectedField,Math.max(12,Math.floor(Math.sqrt(16000*p.samples/Math.max(1,totalSamples)))))}));
+ const sourceById=new Map(parts.map(part=>[part.id,part.rgba]));
+ const proposals=candidates.map(({coverageMask,sourceParent,position,...p})=>{
+  const source=sourceById.get(p.sourcePart)||full.rgba,budget=16+Math.floor((PROJECTED_TEXTURE_LIMIT-candidates.length*16)*p.samples/Math.max(1,totalSamples));
+  const projectedField=adaptiveTexture?sampleProjectedTexture(source,full.w,full.h,coverageMask,artworkOutlineSample(p.outline,{sampleCurves:true}).points,budget):reducedField(p.projectedField,Math.max(12,Math.floor(Math.sqrt(16000*p.samples/Math.max(1,totalSamples)))));
+  return {...p,projectedField};
+ });
  return {proposals,rejected,omitted,remaining,sourceDiagnostics,w:full.w,h:full.h,rootId:root?.id??null,semantic:true,recovered,recoveredSamples,coverage:visible?1-remaining/visible:0,...(auditProjection?{sourceSilhouette:Uint8Array.from({length:full.w*full.h},(_,i)=>full.rgba[i*4+3]>=128?1:0)}:{})};
 }
 
 // Capture spatial variation only from pixels assigned to this approved region.
 // Grid is bounded, contains no external URL or raw image payload. Empty grid
 // cells take the nearest occupied cell, never a different region's color.
+// Allocate a rectangular texture in source sample coordinates rather than
+// wasting most texels across a thin stem's short axis. No upsampling of a
+// legacy field and no per-pixel color quantization. Empty cells extend only
+// colors from this actual region, never a different source layer.
+export function sampleProjectedTexture(rgba,w,h,mask,points,budget){
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>320||h>320||rgba?.length!==w*h*4||mask?.length!==w*h||!Array.isArray(points)||points.length<3||!Number.isInteger(budget)||budget<4||budget>PROJECTED_TEXTURE_LIMIT)throw Error("Invalid projected source sample.");
+ const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0])),minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1])),spanX=maxX-minX,spanY=maxY-minY;
+ if(!Number.isFinite(spanX)||!Number.isFinite(spanY)||spanX<=0||spanY<=0)throw Error("Invalid source projection extent.");
+ const nativeW=Math.max(2,Math.min(320,Math.ceil(spanX))),nativeH=Math.max(2,Math.min(320,Math.ceil(spanY))),count=Math.min(budget,nativeW*nativeH);
+ const tw=Math.max(2,Math.min(nativeW,Math.floor(count/2),Math.floor(Math.sqrt(count*nativeW/nativeH)))),th=Math.max(2,Math.min(nativeH,Math.floor(count/tw))),n=tw*th;
+ const totals=new Uint32Array(n*4),assigned=new Int32Array(n).fill(-1),queue=new Int32Array(n),rgb=new Uint8Array(n*3);let tail=0;
+ for(let i=0;i<mask.length;i++)if(mask[i]){const x=i%w,y=Math.floor(i/w),u=Math.max(0,Math.min(tw-1,Math.round((x+.5-minX)/spanX*(tw-1)))),v=Math.max(0,Math.min(th-1,Math.round((y+.5-minY)/spanY*(th-1)))),cell=(v*tw+u)*4;for(let c=0;c<3;c++)totals[cell+c]+=rgba[i*4+c];totals[cell+3]++;}
+ for(let i=0;i<n;i++)if(totals[4*i+3]){assigned[i]=i;queue[tail++]=i;for(let c=0;c<3;c++)rgb[i*3+c]=Math.round(totals[i*4+c]/totals[i*4+3]);}
+ if(!tail)throw Error("Region contains no sampled color");
+ for(let head=0;head<tail;head++){const i=queue[head],x=i%tw,y=Math.floor(i/tw);for(const j of [x?i-1:-1,x+1<tw?i+1:-1,y?i-tw:-1,y+1<th?i+tw:-1]){if(j<0||assigned[j]>=0)continue;assigned[j]=assigned[i];queue[tail++]=j;rgb.set(rgb.subarray(assigned[i]*3,assigned[i]*3+3),j*3);}}
+ return encodeProjectedTexture(tw,th,rgb);
+}
 function sampleRegionColorField(rgba,w,h,candidate,points,grid=12){
  const minX=Math.min(...points.map(p=>p[0])),maxX=Math.max(...points.map(p=>p[0])),minY=Math.min(...points.map(p=>p[1])),maxY=Math.max(...points.map(p=>p[1])),cells=Array.from({length:grid*grid},()=>[0,0,0,0]);
  for(let i=0;i<candidate.mask.length;i++)if(candidate.mask[i]){const x=i%w,y=Math.floor(i/w),u=Math.max(0,Math.min(grid-1,Math.round((x+.5-minX)/(maxX-minX)*(grid-1)))),v=Math.max(0,Math.min(grid-1,Math.round((y+.5-minY)/(maxY-minY)*(grid-1)))),a=cells[v*grid+u];for(let c=0;c<3;c++)a[c]+=rgba[i*4+c];a[3]++;}

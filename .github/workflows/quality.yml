@@ -188,6 +188,7 @@ jobs:
           node tests/motion-aligned-contour.smoke.mjs
           node tests/whole-design-3d.smoke.mjs
           node tests/geometry-production-plan.smoke.mjs
+          node tests/geometry-axial-volume.smoke.mjs
           node tests/raster-selection.smoke.mjs
           node tests/raster-color-selection.smoke.mjs
           node tests/pixel-lift.smoke.mjs

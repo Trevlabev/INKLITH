@@ -183,6 +183,10 @@ jobs:
           node tests/creative-koi.smoke.mjs
           node tests/creative-floral.smoke.mjs
           node tests/creative-fern-scarab.smoke.mjs
+          node tests/creative-serpent.smoke.mjs
+          node tests/geometry-depth-profile.smoke.mjs
+          node tests/motion-aligned-contour.smoke.mjs
+          node tests/whole-design-3d.smoke.mjs
           node tests/raster-selection.smoke.mjs
           node tests/raster-color-selection.smoke.mjs
           node tests/pixel-lift.smoke.mjs

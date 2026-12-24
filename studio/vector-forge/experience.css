@@ -854,7 +854,7 @@ body:not(.experience) :is(#experience-mode,#experience-director-context,#experie
  body.experience>.top .header-actions #experience-view{position:relative;min-width:68px}
  body.experience>.top .header-actions #experience-view .experience-pop{right:0;left:auto;top:calc(100% + 6px);max-height:min(70dvh,560px)}
  body.experience[data-professional-workspace=gallery]>.top .project-heading,body.experience[data-professional-workspace=gallery]>.top :is(#undo,#redo,#quick-export,#experience-director-context){display:none!important}
- body.experience #experience-bar:not([hidden]){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;min-height:0}
+ body.experience:not(.experience-distraction-free) #experience-bar:not([hidden]){display:flex!important;align-items:center;gap:8px;flex-wrap:wrap;min-height:0}
  body.experience #experience-bar > .experience-menu{flex:0 0 auto;min-width:78px}
  body.experience #experience-bar .experience-art-tools:not([hidden]){order:-2;display:flex;align-items:center;justify-content:flex-start;flex:0 1 auto;width:auto;gap:3px}
  body.experience #experience-bar .experience-art-tools>*{flex:0 0 auto;width:54px;max-width:66px;min-height:44px}
@@ -989,7 +989,8 @@ body.experience>.top #experience-mode .experience-direct{min-height:44px}
  body.experience #experience-bar #experience-layers{max-width:105px;overflow:hidden;text-overflow:ellipsis}
  body.experience .experience-artist-task-tools:not([hidden]){flex:0 1 auto}
  body.experience .experience-artist-task-tools #experience-destination-design-3d{max-width:86px;white-space:nowrap}
- body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,52%)}
+ /* Keep the first full layer row above the artist toolbar on compact screens. */
+ body.experience.phone-shell[data-phone-sheet=split][data-active-panel=layers] main{grid-template-rows:minmax(0,1fr) minmax(0,57%)}
 }
 body.experience #experience-direct-smudge[hidden]{display:none!important}
 body.experience #experience-direct-smudge{font-size:11px}

@@ -38,7 +38,7 @@ try{
   await open("experience-tools");await page.locator('[data-command="brush-mode"]').click();
   assert.ok(await rail.locator('input[aria-label="Quick opacity"]').isVisible());
   await rail.locator('input[aria-label="Quick opacity"]').fill("62");assert.equal(await page.locator("#brush-opacity").inputValue(),"62");
-  await open("experience-brush-library");assert.equal(await page.locator(".experience-instrument-choice").count(),8);await page.locator("#experience-raw-brush-tips > summary").click();assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
+  await open("experience-brush-library");assert.equal(await page.locator(".experience-instrument-choice[data-instrument]").count(),8);assert.ok(await page.locator("#experience-smooth-ink").isVisible(),"continuous vector ink is a distinct available instrument");await page.locator("#experience-raw-brush-tips > summary").click();assert.ok(await page.locator("#experience-brush-library #asset-pen-tip").isVisible());assert.ok(await page.locator("#experience-brush-library #brush-sample").isVisible());
   const search=page.getByRole("searchbox",{name:"Search brushes"}),category=page.getByRole("combobox",{name:"Brush category"});
   await page.locator("#asset-pen-tip option").nth(148).waitFor({state:"attached"});
   assert.match(await page.locator("#experience-brush-total").textContent(),/149 available brushes/);

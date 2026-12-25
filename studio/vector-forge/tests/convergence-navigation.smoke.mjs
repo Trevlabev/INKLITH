@@ -63,7 +63,7 @@ try{
    await $("#review-apply").click();await $("#review-board").waitFor({state:"hidden"});
    await $('#stage [data-vf-label="Vessel silhouette"]').waitFor({state:"attached"});
    const design=await $("#stage svg").evaluate(e=>e.outerHTML);
-   await $("#experience-destination-geometry").click();await $("#geometry-method-options > summary").click();await $("#geometry-quick-convert").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});
+   await $("#experience-destination-geometry").click();if(!await $("#geometry-method-options").evaluate(e=>e.open))await $("#geometry-method-options > summary").click();await $("#geometry-quick-convert").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});
    assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),design);
    assert.ok(await $("#geometry-edit-part option").count()>0);
    const pending=page.waitForEvent("download");if(!await $(".geometry-export-options").evaluate(e=>e.open))await $(".geometry-export-options > summary").click();await $("#geometry-large-download").click();const download=await pending;assert.match(download.suggestedFilename(),/\.glb$/);
@@ -81,7 +81,7 @@ try{
    page.on("dialog",d=>d.accept());
    const opaque='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><path id="vf-paper" fill="#ffffff" d="M0 0H200V200H0Z"/><path id="vf-leaf" fill="#447755" d="M100 15 Q170 50 145 130 Q100 185 55 130 Q30 50 100 15Z"/></svg>';
    await $("#import-project").setInputFiles({name:"opaque-design.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify({version:1,id:"vf-opaque-3d",name:"Opaque design",svg:opaque,effects:{}}))});await $("#stage #vf-leaf").waitFor({state:"attached"});
-   const flatSource=await $("#stage svg").evaluate(e=>e.outerHTML);await $('[data-destination="illustrate"]').click();await $("#experience-destination-geometry").click();await $("#geometry-method-options > summary").click();await $("#geometry-quick-convert").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});assert.match(await $("#geometry-large-quick-status").textContent(),/flat edge background was isolated in the preview only/);assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),flatSource);
+   const flatSource=await $("#stage svg").evaluate(e=>e.outerHTML);await $('[data-destination="illustrate"]').click();await $("#experience-destination-geometry").click();if(!await $("#geometry-method-options").evaluate(e=>e.open))await $("#geometry-method-options > summary").click();await $("#geometry-quick-convert").click();await $("#geometry-large-preview").waitFor({state:"visible",timeout:60000});assert.match(await $("#geometry-large-quick-status").textContent(),/flat edge background was isolated in the preview only/);assert.equal(await $("#stage svg").evaluate(e=>e.outerHTML),flatSource);
    await $("#geometry-large-close").click();await $("#geometry-large-preview").waitFor({state:"hidden"});
    console.log("Direct 3D: flat background preview isolation, original artwork unchanged PASS");
   }

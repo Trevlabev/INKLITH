@@ -1133,3 +1133,17 @@ body.experience #experience-smooth-ink:after{content:"Editable vector geometry Â
 body.experience .experience-shape-assist{display:flex;gap:8px;align-items:center;min-height:44px;padding:4px 7px;font-size:12px;color:var(--ink)}
 body.experience .experience-shape-assist[hidden]{display:none!important}
 body.experience .experience-shape-assist input{width:20px;height:20px;flex:none}
+
+
+/* Full screen uses the existing document and focus canvas; no canvas clone. */
+.experience-fullscreen{flex:none;min-width:44px!important;min-height:44px!important}
+.experience-fullscreen[aria-pressed=true]{border-color:var(--accent);color:var(--ink);background:var(--raised)}
+.fullscreen-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media screen and (max-width:1100px){.experience-fullscreen .fullscreen-label{display:none}.experience-fullscreen{width:44px;padding:4px!important}}
+body.experience.studio-fullscreen-fallback main>.workspace{visibility:visible!important;pointer-events:auto!important;grid-area:1/1!important;min-height:0}
+body.experience.studio-fullscreen-fallback .experience-focus-exit:not([hidden]){top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));opacity:1}
+/* Reserve an exit strip so the control never obscures a zoomed illustration.
+   Auto margins center a fitted sheet but collapse for a scrollable oversized sheet. */
+body.experience.studio-fullscreen-fallback .workspace #viewport{padding:56px 4px 4px!important}
+body.experience.studio-fullscreen-fallback .workspace #viewport:not(:has(#fitted-proof-board:not([hidden]),#clone-desk:not([hidden]))){display:flex;flex-direction:column}
+body.experience.studio-fullscreen-fallback .workspace #paper-frame{flex:none;margin:auto}

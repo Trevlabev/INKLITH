@@ -204,6 +204,7 @@ jobs:
           node tests/precision-transform.smoke.mjs
           node tests/brush-tip-author.smoke.mjs
           node tests/professional-shell.smoke.mjs
+          node tests/fullscreen.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs
           # Consolidated professional drawing, native editing and portability.

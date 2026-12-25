@@ -189,6 +189,7 @@ jobs:
           node tests/semantic-reimagination.smoke.mjs
           node tests/semantic-branch-topology.smoke.mjs
           node tests/semantic-branch-tree.smoke.mjs
+          node tests/semantic-closed-loop.smoke.mjs
           node tests/semantic-natural-subjects.smoke.mjs
           node tests/semantic-axial-subjects.smoke.mjs
           node tests/semantic-material-workflow.smoke.mjs

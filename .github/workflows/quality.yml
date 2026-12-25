@@ -186,14 +186,26 @@ jobs:
           node tests/geometry-production-plan.smoke.mjs
           node tests/semantic-reimagination.smoke.mjs
           node tests/semantic-natural-subjects.smoke.mjs
+          node tests/semantic-axial-subjects.smoke.mjs
+          node tests/semantic-material-workflow.smoke.mjs
           node tests/geometry-axial-volume.smoke.mjs
           node tests/raster-selection.smoke.mjs
+          node tests/raster-selection-refine.smoke.mjs
+          node tests/raster-shading-artwork.smoke.mjs
+          node tests/tiled-paint-seam.smoke.mjs
           node tests/raster-color-selection.smoke.mjs
           node tests/pixel-lift.smoke.mjs
           node tests/brush-tip-author.smoke.mjs
           node tests/professional-shell.smoke.mjs
           node tests/tattoo-brush-presets.smoke.mjs
           node tests/layers-first.smoke.mjs
+          # Consolidated professional drawing, native editing and portability.
+          # These are ordinary deterministic local browser checks, not paid AI.
+          professional_failure=0
+          for suite in artist-first-3d-print artist-instrument-continuity artist-layer-workflow native-psd-interchange nested-layer-workflow layer-alpha-workflow folder-visibility-workflow brush-taper-workflow native-tone-adjustment native-adjustment-desk smooth-ink-workflow radial-drawing-workflow; do
+            node "tests/${suite}.smoke.mjs" --experience || professional_failure=1
+          done
+          test "$professional_failure" -eq 0
           node tests/body-touch.smoke.mjs
           node tests/psd-batch.smoke.mjs
           node tests/motion-export.smoke.mjs

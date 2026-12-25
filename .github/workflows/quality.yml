@@ -187,6 +187,8 @@ jobs:
           node tests/whole-design-3d.smoke.mjs
           node tests/geometry-production-plan.smoke.mjs
           node tests/semantic-reimagination.smoke.mjs
+          node tests/semantic-branch-topology.smoke.mjs
+          node tests/semantic-branch-tree.smoke.mjs
           node tests/semantic-natural-subjects.smoke.mjs
           node tests/semantic-axial-subjects.smoke.mjs
           node tests/semantic-material-workflow.smoke.mjs

@@ -1182,3 +1182,6 @@ body.experience #transform-bar .i2-transform-options>label:has(#transform-lock),
 body #stage:has([data-vf-transform-overlay] [data-vf-transform-handle]) .vf-selected,
 body.experience #stage:has([data-vf-node-overlay]) .vf-selected,
 body:not(.experience) #stage:has([data-vf-node-overlay]) .vf-selected{filter:none}
+
+/* Discrete canvas commands must deliver their touch click before the next canvas contact; retain pan/pinch elsewhere. */
+body.experience #experience-ink .experience-ink-action{touch-action:manipulation}
